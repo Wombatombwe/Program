@@ -63,7 +63,8 @@ public static class ConfigFileClassifier
         var score = 0;
         var nameHint = HasSettingsName(file.FileName);
 
-        if (head.IndexOf((byte)0) >= 0 && !HasUtf16Bom(head))
+        var utf16 = DetectUtf16(head);
+        if (head.IndexOf((byte)0) >= 0 && utf16 is null)
         {
             // Binary: listed only when the name clearly says settings, and never as editable.
             if (!nameHint)
@@ -76,7 +77,7 @@ public static class ConfigFileClassifier
                 ["Имя похоже на файл настроек", "Двоичный формат: только просмотр"], file.Location);
         }
 
-        var text = Decode(head);
+        var text = Decode(head, utf16);
         var format = ConfigExtensions.GetValueOrDefault(file.Extension, ConfigFormat.Unknown);
 
         if (format != ConfigFormat.Unknown)
@@ -141,11 +142,45 @@ public static class ConfigFileClassifier
     private static bool HasUtf16Bom(ReadOnlySpan<byte> head) =>
         head.Length >= 2 && ((head[0] == 0xFF && head[1] == 0xFE) || (head[0] == 0xFE && head[1] == 0xFF));
 
-    private static string Decode(ReadOnlySpan<byte> head)
+    /// <summary>
+    /// UTF-16 with a byte-order mark, or without one when the text is mostly ASCII
+    /// (every other byte zero), as some Windows games write their .ini files.
+    /// </summary>
+    internal static Encoding? DetectUtf16(ReadOnlySpan<byte> head)
     {
         if (HasUtf16Bom(head))
         {
-            return (head[0] == 0xFF ? Encoding.Unicode : Encoding.BigEndianUnicode).GetString(head[2..]);
+            return head[0] == 0xFF ? Encoding.Unicode : Encoding.BigEndianUnicode;
+        }
+
+        var length = head.Length & ~1;
+        if (length < 8)
+        {
+            return null;
+        }
+
+        int zeroEven = 0, zeroOdd = 0;
+        for (var i = 0; i < length; i += 2)
+        {
+            zeroEven += head[i] == 0 ? 1 : 0;
+            zeroOdd += head[i + 1] == 0 ? 1 : 0;
+        }
+
+        var pairs = length / 2;
+        if (zeroOdd * 10 >= pairs * 9 && zeroEven == 0)
+        {
+            return Encoding.Unicode;
+        }
+
+        return zeroEven * 10 >= pairs * 9 && zeroOdd == 0 ? Encoding.BigEndianUnicode : null;
+    }
+
+    private static string Decode(ReadOnlySpan<byte> head, Encoding? utf16)
+    {
+        if (utf16 is not null)
+        {
+            var skip = HasUtf16Bom(head) ? 2 : 0;
+            return utf16.GetString(head[skip..(head.Length & ~1)]);
         }
 
         if (head.Length >= 3 && head[0] == 0xEF && head[1] == 0xBB && head[2] == 0xBF)

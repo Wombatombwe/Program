@@ -10,6 +10,9 @@ namespace ConfigMind.Infrastructure.Configuration;
 /// </summary>
 public sealed class FileTreeScanner : IFileTreeScanner
 {
+    private static bool IsAccessError(Exception ex) =>
+        ex is UnauthorizedAccessException or IOException or System.Security.SecurityException;
+
     /// <summary>Folder names that never hold settings and can be huge.</summary>
     internal static readonly HashSet<string> ExcludedDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -52,20 +55,39 @@ public sealed class FileTreeScanner : IFileTreeScanner
             var (directory, depth) = pending.Dequeue();
             statistics.DirectoriesVisited++;
 
-            List<FileSystemInfo> entries;
+            // Entries are streamed, not collected, so one huge folder cannot exhaust memory
+            // before the entry limit applies.
+            IEnumerator<FileSystemInfo> entries;
             try
             {
-                entries = [.. directory.EnumerateFileSystemInfos("*", OneLevel)];
+                entries = directory.EnumerateFileSystemInfos("*", OneLevel).GetEnumerator();
             }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+            catch (Exception ex) when (IsAccessError(ex))
             {
                 statistics.InaccessibleDirectories++;
                 continue;
             }
 
-            foreach (var entry in entries)
+            using var _ = entries;
+            while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                FileSystemInfo entry;
+                try
+                {
+                    if (!entries.MoveNext())
+                    {
+                        break;
+                    }
+
+                    entry = entries.Current;
+                }
+                catch (Exception ex) when (IsAccessError(ex))
+                {
+                    statistics.InaccessibleDirectories++;
+                    break;
+                }
 
                 if (statistics.EntriesVisited >= limits.MaxEntriesVisited)
                 {

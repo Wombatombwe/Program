@@ -59,6 +59,19 @@ public static class FolderNameMatcher
 
         foreach (var token in tokens)
         {
+            if (folder == token)
+            {
+                return true;
+            }
+
+            // "Fallout" vs "Fallout 4", "Dark Souls" vs "Dark Souls II": another game of the same series.
+            if (IsSequelOf(folder, token) || IsSequelOf(token, folder))
+            {
+                continue;
+            }
+
+            // A folder named after part of the title ("Skyrim Special Edition" for "The Elder Scrolls V: Skyrim
+            // Special Edition"), or a title inside a longer folder name ("Cyberpunk 2077 Settings").
             if (folder.Contains(token, StringComparison.Ordinal) || token.Contains(folder, StringComparison.Ordinal))
             {
                 return true;
@@ -66,5 +79,19 @@ public static class FolderNameMatcher
         }
 
         return false;
+    }
+
+    private static readonly string[] SequelMarkers = ["ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"];
+
+    /// <summary>True when <paramref name="longer"/> is <paramref name="shorter"/> plus a number or roman numeral.</summary>
+    internal static bool IsSequelOf(string longer, string shorter)
+    {
+        if (longer.Length <= shorter.Length || !longer.StartsWith(shorter, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var suffix = longer[shorter.Length..];
+        return suffix.All(char.IsDigit) || SequelMarkers.Contains(suffix, StringComparer.Ordinal);
     }
 }

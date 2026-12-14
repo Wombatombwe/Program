@@ -73,7 +73,9 @@ public sealed class ConfigScanLocationProvider(UserFolders folders) : IConfigSca
         AddMatches(locations, folders.LocalAppData, ScanLocationKind.LocalAppData, "AppData\\Local", tokens);
         AddMatches(locations, folders.LocalLowAppData, ScanLocationKind.LocalLowAppData, "AppData\\LocalLow", tokens);
         AddMatches(locations, folders.RoamingAppData, ScanLocationKind.RoamingAppData, "AppData\\Roaming", tokens);
-        return locations;
+
+        // Documents\My Games\<Game> is reached both from Documents (two levels) and from My Games (one level).
+        return [.. locations.DistinctBy(l => InstallationPath.ToKey(l.Root), StringComparer.Ordinal)];
     }
 
     private static void AddMatches(List<ScanLocation> locations, string? baseFolder, ScanLocationKind kind, string label, IReadOnlyList<string> tokens)

@@ -87,6 +87,24 @@ public sealed class ConfigFileClassifierTests
     }
 
     [Fact]
+    public void Upper_case_extensions_are_recognised()
+    {
+        var result = Classify("Settings.INI", Ini)!;
+
+        Assert.Equal(ConfigFormat.Ini, result.Format);
+        Assert.Contains("Расширение .ini", result.Reasons);
+    }
+
+    [Fact]
+    public void Utf16_without_byte_order_mark_is_text_not_binary()
+    {
+        var result = ConfigFileClassifier.Classify(File("GameUserSettings.ini"), Encoding.Unicode.GetBytes(Ini))!;
+
+        Assert.Equal(ConfigFormat.Ini, result.Format);
+        Assert.Contains("Содержимое соответствует формату", result.Reasons);
+    }
+
+    [Fact]
     public void Utf16_ini_files_are_read_correctly()
     {
         var bytes = Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(Ini)).ToArray();

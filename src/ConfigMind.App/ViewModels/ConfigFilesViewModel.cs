@@ -73,7 +73,8 @@ public sealed partial class ConfigFilesViewModel(
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanScan))]
     private async Task ScanAsync(CancellationToken cancellationToken)
     {
-        var game = SelectedGame!.Installation;
+        var selected = SelectedGame!;
+        var game = selected.Installation;
         StatusText = "Ищем файлы настроек…";
         var progress = new Progress<ConfigScanProgress>(p =>
             StatusText = $"Просмотрено: {p.EntriesVisited:N0}. Найдено кандидатов: {p.CandidatesFound}.");
@@ -81,6 +82,13 @@ public sealed partial class ConfigFilesViewModel(
         try
         {
             var result = await discovery.DiscoverAsync(game, Options(), progress, cancellationToken);
+            if (!ReferenceEquals(selected, SelectedGame))
+            {
+                // The user picked another game while this one was scanning: drop the stale result.
+                StatusText = "Выбрана другая игра. Нажмите «Найти конфиги», чтобы искать для неё.";
+                return;
+            }
+
             _allFiles = result.Files;
             ShowLocations(result.Locations);
             ApplyFilter();
@@ -97,6 +105,12 @@ public sealed partial class ConfigFilesViewModel(
         catch (OperationCanceledException)
         {
             StatusText = "Поиск отменён.";
+        }
+        catch (Exception ex)
+        {
+            // Leave a clear status; the global handler logs the error and tells the user.
+            StatusText = $"Поиск не удался: {ex.Message}";
+            throw;
         }
     }
 

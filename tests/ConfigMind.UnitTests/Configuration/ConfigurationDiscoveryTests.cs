@@ -63,6 +63,16 @@ public sealed class ConfigurationDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public void The_provider_lists_a_my_games_folder_once()
+    {
+        var game = Skyrim();
+
+        var locations = new ConfigScanLocationProvider(_folders).GetLocations(game);
+
+        Assert.Single(locations, l => l.Kind == ScanLocationKind.Documents);
+    }
+
+    [Fact]
     public void Finds_publisher_and_dot_folders()
     {
         _temp.CreateDirectory("profile", "AppData", "Local", "CD Projekt Red", "Cyberpunk 2077");

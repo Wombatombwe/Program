@@ -18,6 +18,11 @@ public sealed class FolderNameMatcherTests
     [InlineData("The Elder Scrolls V: Skyrim Special Edition", "Skyrim Special Edition", "Edition", false)]
     [InlineData("The Elder Scrolls V: Skyrim Special Edition", "Skyrim Special Edition", "Saved", false)]
     [InlineData("Cyberpunk 2077", "Cyberpunk 2077", "Cyb", false)]
+    [InlineData("Fallout 4", "Fallout 4", "Fallout", false)]
+    [InlineData("Fallout 4", "Fallout 4", "Fallout4", true)]
+    [InlineData("Fallout 4", "Fallout 4", "Fallout 3", false)]
+    [InlineData("Dark Souls", "DARK SOULS", "Dark Souls II", false)]
+    [InlineData("Dark Souls III", "DARK SOULS III", "DarkSoulsIII", true)]
     public void Matches_folders_by_normalised_name(string gameName, string installFolder, string folder, bool expected) =>
         Assert.Equal(expected, FolderNameMatcher.Matches(folder, Tokens(gameName, installFolder)));
 
