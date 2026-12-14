@@ -143,8 +143,10 @@ public static class ConfigFileClassifier
         head.Length >= 2 && ((head[0] == 0xFF && head[1] == 0xFE) || (head[0] == 0xFE && head[1] == 0xFF));
 
     /// <summary>
-    /// UTF-16 with a byte-order mark, or without one when the text is mostly ASCII
-    /// (every other byte zero), as some Windows games write their .ini files.
+    /// UTF-16 with a byte-order mark, or without one when the bytes decode as plain text in one byte order,
+    /// as some Windows games write their .ini files. Non-Latin text (Cyrillic, CJK) has non-zero high bytes,
+    /// so the check relies on line breaks and ASCII keys giving zero high bytes and on the decoded text
+    /// containing no control characters.
     /// </summary>
     internal static Encoding? DetectUtf16(ReadOnlySpan<byte> head)
     {
@@ -153,26 +155,63 @@ public static class ConfigFileClassifier
             return head[0] == 0xFF ? Encoding.Unicode : Encoding.BigEndianUnicode;
         }
 
-        var length = head.Length & ~1;
-        if (length < 8)
+        var bytes = head[..(head.Length & ~1)];
+        if (bytes.Length < 8)
         {
             return null;
         }
 
-        int zeroEven = 0, zeroOdd = 0;
-        for (var i = 0; i < length; i += 2)
-        {
-            zeroEven += head[i] == 0 ? 1 : 0;
-            zeroOdd += head[i + 1] == 0 ? 1 : 0;
-        }
-
-        var pairs = length / 2;
-        if (zeroOdd * 10 >= pairs * 9 && zeroEven == 0)
+        if (IsPlausibleUtf16(bytes, littleEndian: true))
         {
             return Encoding.Unicode;
         }
 
-        return zeroEven * 10 >= pairs * 9 && zeroOdd == 0 ? Encoding.BigEndianUnicode : null;
+        return IsPlausibleUtf16(bytes, littleEndian: false) ? Encoding.BigEndianUnicode : null;
+    }
+
+    private static bool IsPlausibleUtf16(ReadOnlySpan<byte> bytes, bool littleEndian)
+    {
+        var pairs = bytes.Length / 2;
+        var zeroHigh = 0;
+        for (var i = 0; i < bytes.Length; i += 2)
+        {
+            var low = littleEndian ? bytes[i] : bytes[i + 1];
+            var high = littleEndian ? bytes[i + 1] : bytes[i];
+            if (high == 0)
+            {
+                if (low == 0)
+                {
+                    return false; // U+0000 never appears in a text file
+                }
+
+                zeroHigh++;
+            }
+        }
+
+        // ASCII keys, spaces and line breaks: a settings file always has some.
+        if (zeroHigh * 10 < pairs)
+        {
+            return false;
+        }
+
+        // The head may end in the middle of a surrogate pair.
+        var lastUnit = littleEndian ? (bytes[^1] << 8) | bytes[^2] : (bytes[^2] << 8) | bytes[^1];
+        if (char.IsHighSurrogate((char)lastUnit))
+        {
+            bytes = bytes[..^2];
+        }
+
+        // Unpaired surrogates decode as U+FFFD.
+        var text = (littleEndian ? Encoding.Unicode : Encoding.BigEndianUnicode).GetString(bytes);
+        foreach (var c in text)
+        {
+            if (c == '\uFFFD' || (char.IsControl(c) && c is not ('\t' or '\r' or '\n')))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static string Decode(ReadOnlySpan<byte> head, Encoding? utf16)
@@ -250,5 +289,5 @@ public static class ConfigFileClassifier
     }
 
     private static IEnumerable<string> Lines(string text) =>
-        text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0);
+        text.Split(['\r', '\n']).Select(l => l.Trim()).Where(l => l.Length > 0);
 }

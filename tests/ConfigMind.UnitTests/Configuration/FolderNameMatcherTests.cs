@@ -23,8 +23,26 @@ public sealed class FolderNameMatcherTests
     [InlineData("Fallout 4", "Fallout 4", "Fallout 3", false)]
     [InlineData("Dark Souls", "DARK SOULS", "Dark Souls II", false)]
     [InlineData("Dark Souls III", "DARK SOULS III", "DarkSoulsIII", true)]
+    [InlineData("Final Fantasy XIV", "FINAL FANTASY XIV", "Final Fantasy", false)]
+    [InlineData("Final Fantasy XV", "FINAL FANTASY XV", "Final Fantasy", false)]
+    [InlineData("Final Fantasy XVI", "FINAL FANTASY XVI", "FINAL FANTASY XVI", true)]
     public void Matches_folders_by_normalised_name(string gameName, string installFolder, string folder, bool expected) =>
         Assert.Equal(expected, FolderNameMatcher.Matches(folder, Tokens(gameName, installFolder)));
+
+    [Theory]
+    [InlineData("ii", true)]
+    [InlineData("ix", true)]
+    [InlineData("xi", true)]
+    [InlineData("xiv", true)]
+    [InlineData("xvi", true)]
+    [InlineData("xxxix", true)]
+    [InlineData("i", false)]
+    [InlineData("xxxx", false)]
+    [InlineData("iix", false)]
+    [InlineData("vx", false)]
+    [InlineData("online", false)]
+    public void Recognises_roman_numerals_used_in_sequel_titles(string text, bool expected) =>
+        Assert.Equal(expected, FolderNameMatcher.IsRomanNumeral(text));
 
     [Fact]
     public void Normalise_keeps_only_letters_and_digits_in_lower_case() =>

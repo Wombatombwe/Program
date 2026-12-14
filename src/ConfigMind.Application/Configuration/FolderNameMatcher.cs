@@ -81,8 +81,6 @@ public static class FolderNameMatcher
         return false;
     }
 
-    private static readonly string[] SequelMarkers = ["ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"];
-
     /// <summary>True when <paramref name="longer"/> is <paramref name="shorter"/> plus a number or roman numeral.</summary>
     internal static bool IsSequelOf(string longer, string shorter)
     {
@@ -92,6 +90,30 @@ public static class FolderNameMatcher
         }
 
         var suffix = longer[shorter.Length..];
-        return suffix.All(char.IsDigit) || SequelMarkers.Contains(suffix, StringComparer.Ordinal);
+        return suffix.All(char.IsDigit) || IsRomanNumeral(suffix);
+    }
+
+    /// <summary>A roman numeral from II to XXXIX ("ii", "xiv", "xvi"), as used in sequel titles.</summary>
+    internal static bool IsRomanNumeral(string text)
+    {
+        if (text.Length == 0 || text == "i")
+        {
+            return false;
+        }
+
+        var rest = text.AsSpan();
+        var tens = 0;
+        while (rest.StartsWith("x") && tens < 3)
+        {
+            rest = rest[1..];
+            tens++;
+        }
+
+        if (rest.IsEmpty)
+        {
+            return true;
+        }
+
+        return rest is "i" or "ii" or "iii" or "iv" or "v" or "vi" or "vii" or "viii" or "ix";
     }
 }

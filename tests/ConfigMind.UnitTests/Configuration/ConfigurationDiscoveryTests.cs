@@ -63,6 +63,17 @@ public sealed class ConfigurationDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public void A_relative_additional_folder_is_rejected_instead_of_silently_skipped()
+    {
+        var game = Skyrim();
+
+        var error = Assert.Throws<ArgumentException>(() =>
+            CreateService().PlanLocations(game, new ConfigScanOptions { AdditionalRoots = [Path.Combine("relative", "folder")] }));
+
+        Assert.Contains("полным путём", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_provider_lists_a_my_games_folder_once()
     {
         var game = Skyrim();

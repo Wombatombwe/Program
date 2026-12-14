@@ -24,10 +24,13 @@ public sealed partial class ConfigurationDiscoveryService(
         var planned = new List<ScanLocation>(locationProvider.GetLocations(game));
         foreach (var root in options.AdditionalRoots)
         {
-            if (Path.IsPathFullyQualified(root))
+            // A relative path would depend on the current directory: refuse it loudly instead of skipping it.
+            if (!Path.IsPathFullyQualified(root))
             {
-                planned.Add(new ScanLocation(root, ScanLocationKind.Custom, 6, "Папка, добавленная вручную"));
+                throw new ArgumentException($"Дополнительная папка должна быть полным путём: «{root}».", nameof(options));
             }
+
+            planned.Add(new ScanLocation(root, ScanLocationKind.Custom, 6, "Папка, добавленная вручную"));
         }
 
         // The same folder twice is scanned once (first reason wins).

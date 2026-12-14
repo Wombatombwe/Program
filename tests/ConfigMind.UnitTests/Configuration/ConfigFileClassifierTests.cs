@@ -105,6 +105,44 @@ public sealed class ConfigFileClassifierTests
     }
 
     [Fact]
+    public void Utf16_without_byte_order_mark_with_cyrillic_text_is_text_not_binary()
+    {
+        const string russian = "[Профиль]\r\nИмяИгрока=Странник\r\nЯзык=русский\r\nГромкость=80\r\n";
+
+        var little = ConfigFileClassifier.Classify(File("settings.ini"), Encoding.Unicode.GetBytes(russian))!;
+        var big = ConfigFileClassifier.Classify(File("settings.ini"), Encoding.BigEndianUnicode.GetBytes(russian))!;
+
+        Assert.Equal(ConfigFormat.Ini, little.Format);
+        Assert.Contains("Содержимое соответствует формату", little.Reasons);
+        Assert.Equal(ConfigFormat.Ini, big.Format);
+        Assert.Contains("Содержимое соответствует формату", big.Reasons);
+    }
+
+    [Fact]
+    public void Binary_data_with_zero_bytes_is_not_mistaken_for_utf16()
+    {
+        byte[] binary = [0x4D, 0x5A, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00];
+
+        Assert.Null(ConfigFileClassifier.DetectUtf16(binary));
+    }
+
+    [Fact]
+    public void A_head_cut_inside_a_surrogate_pair_is_still_utf16()
+    {
+        var bytes = Encoding.Unicode.GetBytes("key=value\r\nicon=\U0001F3AE\r\n");
+        var cut = bytes[..^6]; // ends after the high surrogate of the emoji
+
+        Assert.Equal(Encoding.Unicode, ConfigFileClassifier.DetectUtf16(cut));
+    }
+
+    [Fact]
+    public void Settings_with_carriage_return_line_endings_are_recognised()
+    {
+        Assert.True(ConfigFileClassifier.LooksLikeKeyValue("a=1\rb=2\rc=3\r"));
+        Assert.NotNull(Classify("options.cfg", "fov=90\rsensitivity=2.5\rvsync=1\r"));
+    }
+
+    [Fact]
     public void Utf16_ini_files_are_read_correctly()
     {
         var bytes = Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(Ini)).ToArray();

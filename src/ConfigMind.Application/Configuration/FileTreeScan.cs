@@ -33,6 +33,9 @@ public sealed class FileTreeScanStatistics
 
     public int InaccessibleDirectories { get; set; }
 
+    /// <summary>Folders whose listing failed part-way: the entries after the failure were not seen.</summary>
+    public int PartiallyReadDirectories { get; set; }
+
     public int ReparsePointsSkipped { get; set; }
 
     public int ExcludedDirectories { get; set; }

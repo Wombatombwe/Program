@@ -58,11 +58,23 @@ public sealed partial class ConfigFilesViewModel(
         SelectedGame = Games.FirstOrDefault(g => g.Id == selectedId) ?? Games.FirstOrDefault();
     }
 
-    partial void OnSelectedGameChanged(GameLibraryEntry? value)
+    partial void OnSelectedGameChanged(GameLibraryEntry? oldValue, GameLibraryEntry? newValue)
+    {
+        // Reloading the library creates new entry objects for the same games: keep the results then.
+        if (oldValue is not null && newValue is not null && oldValue.Id == newValue.Id)
+        {
+            return;
+        }
+
+        ClearResults("Выберите игру и нажмите «Найти конфиги».");
+    }
+
+    private void ClearResults(string status)
     {
         _allFiles = [];
         Files.Clear();
         StatisticsText = string.Empty;
+        StatusText = status;
         ShowPlannedLocations();
     }
 
@@ -75,17 +87,18 @@ public sealed partial class ConfigFilesViewModel(
     {
         var selected = SelectedGame!;
         var game = selected.Installation;
+        var options = Options();
         StatusText = "Ищем файлы настроек…";
         var progress = new Progress<ConfigScanProgress>(p =>
             StatusText = $"Просмотрено: {p.EntriesVisited:N0}. Найдено кандидатов: {p.CandidatesFound}.");
 
         try
         {
-            var result = await discovery.DiscoverAsync(game, Options(), progress, cancellationToken);
-            if (!ReferenceEquals(selected, SelectedGame))
+            var result = await discovery.DiscoverAsync(game, options, progress, cancellationToken);
+            if (SelectedGame?.Id != selected.Id || !options.AdditionalRoots.SequenceEqual(ExtraFolders))
             {
-                // The user picked another game while this one was scanning: drop the stale result.
-                StatusText = "Выбрана другая игра. Нажмите «Найти конфиги», чтобы искать для неё.";
+                // The user picked another game or changed the folders while scanning: drop the stale result.
+                StatusText = "Игра или папки изменились во время поиска. Нажмите «Найти конфиги» ещё раз.";
                 return;
             }
 
@@ -100,7 +113,7 @@ public sealed partial class ConfigFilesViewModel(
             StatusText = $"Найдено: высокая уверенность {high}, средняя {medium}, низкая {low}."
                 + (stats.LimitReached is null ? string.Empty : " " + stats.LimitReached);
             StatisticsText = string.Create(CultureInfo.CurrentCulture,
-                $"Папок: {stats.DirectoriesVisited:N0}, записей: {stats.EntriesVisited:N0}. Пропущено: недоступных папок {stats.InaccessibleDirectories}, ссылок и точек повторной обработки {stats.ReparsePointsSkipped}, служебных папок {stats.ExcludedDirectories}, больших файлов {stats.LargeFilesSkipped}, нечитаемых файлов {stats.UnreadableFiles}.");
+                $"Папок: {stats.DirectoriesVisited:N0}, записей: {stats.EntriesVisited:N0}. Пропущено: недоступных папок {stats.InaccessibleDirectories}, прочитанных не полностью {stats.PartiallyReadDirectories}, ссылок и точек повторной обработки {stats.ReparsePointsSkipped}, служебных папок {stats.ExcludedDirectories}, больших файлов {stats.LargeFilesSkipped}, нечитаемых файлов {stats.UnreadableFiles}.");
         }
         catch (OperationCanceledException)
         {
@@ -121,7 +134,7 @@ public sealed partial class ConfigFilesViewModel(
         if (folder is not null && !ExtraFolders.Contains(folder, StringComparer.OrdinalIgnoreCase))
         {
             ExtraFolders.Add(folder);
-            ShowPlannedLocations();
+            ClearResults(FoldersChangedStatus);
         }
     }
 
@@ -130,9 +143,11 @@ public sealed partial class ConfigFilesViewModel(
     {
         if (folder is not null && ExtraFolders.Remove(folder))
         {
-            ShowPlannedLocations();
+            ClearResults(FoldersChangedStatus);
         }
     }
+
+    private const string FoldersChangedStatus = "Список папок изменился. Нажмите «Найти конфиги», чтобы обновить результат.";
 
     private ConfigScanOptions Options() => new() { AdditionalRoots = [.. ExtraFolders] };
 

@@ -5,8 +5,10 @@ namespace ConfigMind.Infrastructure.Configuration;
 
 /// <summary>
 /// Breadth-first walk of one scan location. Never follows reparse points (symbolic links, junctions,
-/// cloud placeholders), never leaves the root, honours depth, entry and size limits, and skips folders
-/// it cannot read. Metadata only: file contents are not opened here.
+/// cloud placeholders) found inside the root, never leaves the root, honours depth, entry and size limits,
+/// and skips folders it cannot read. Metadata only: file contents are not opened here.
+/// The root itself may be a link or junction on purpose: games moved to another drive through a junction
+/// and redirected Documents folders must still be scanned. Only the root is followed, nothing below it.
 /// </summary>
 public sealed class FileTreeScanner : IFileTreeScanner
 {
@@ -85,7 +87,9 @@ public sealed class FileTreeScanner : IFileTreeScanner
                 }
                 catch (Exception ex) when (IsAccessError(ex))
                 {
-                    statistics.InaccessibleDirectories++;
+                    // A .NET directory enumerator cannot continue after it throws, so the rest of this
+                    // folder is lost. Count it apart from folders that could not be opened at all.
+                    statistics.PartiallyReadDirectories++;
                     break;
                 }
 
@@ -132,7 +136,7 @@ public sealed class FileTreeScanner : IFileTreeScanner
                         length = file.Length;
                         modified = file.LastWriteTimeUtc;
                     }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    catch (Exception ex) when (IsAccessError(ex))
                     {
                         statistics.UnreadableFiles++;
                         continue;
