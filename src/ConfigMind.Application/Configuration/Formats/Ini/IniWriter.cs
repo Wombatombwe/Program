@@ -19,14 +19,14 @@ public sealed class IniWriter : IConfigurationWriter
         var text = document.OriginalText;
         var eol = document.Layout.LineEnding;
         var separator = SeparatorStyle(document);
-        var edits = new List<Edit>();
+        var edits = new List<TextEdit>();
 
         foreach (var section in document.Sections.Where(s => !s.IsNew))
         {
             foreach (var entry in section.Entries.Where(e => !e.IsNew && e.IsModified))
             {
                 var span = entry.ValueSpan!.Value;
-                edits.Add(new Edit(span.Start, span.Length, entry.Value, edits.Count));
+                edits.Add(new TextEdit(span.Start, span.Length, entry.Value, edits.Count));
             }
 
             var added = section.Entries.Where(e => e.IsNew).Select(e => e.Key + separator + e.Value).ToArray();
@@ -39,16 +39,16 @@ public sealed class IniWriter : IConfigurationWriter
             if (anchor is null)
             {
                 // Global section with no keys yet: new keys go at the very top, before any header.
-                edits.Add(new Edit(0, 0, string.Join(eol, added) + eol, edits.Count));
+                edits.Add(new TextEdit(0, 0, string.Join(eol, added) + eol, edits.Count));
             }
             else
             {
                 var position = anchor.Value.End;
-                var anchorHasBreak = position > 0 && text[position - 1] is '\n' or '\r';
+                var anchorHasBreak = TextEdits.EndsWithBreak(text, position);
                 var insertion = anchorHasBreak
                     ? string.Join(eol, added) + eol
                     : eol + string.Join(eol, added);
-                edits.Add(new Edit(position, 0, insertion, edits.Count));
+                edits.Add(new TextEdit(position, 0, insertion, edits.Count));
             }
 
             notes.Add((section.IsGlobal, anchor is null) switch
@@ -59,17 +59,7 @@ public sealed class IniWriter : IConfigurationWriter
             });
         }
 
-        // One forward pass: copy the text between edits, so many edits on a large file stay linear.
-        var result = new StringBuilder(text.Length + 64);
-        var copied = 0;
-        foreach (var edit in edits.OrderBy(e => e.Position).ThenBy(e => e.Order))
-        {
-            result.Append(text, copied, edit.Position - copied).Append(edit.Text);
-            copied = edit.Position + edit.Length;
-        }
-
-        result.Append(text, copied, text.Length - copied);
-
+        var result = new StringBuilder(TextEdits.Apply(text, edits));
         AppendNewSections(document, result, eol, separator, notes);
         return result.ToString();
     }
@@ -122,6 +112,4 @@ public sealed class IniWriter : IConfigurationWriter
         var spacesBefore = before.Length - before.TrimEnd().Length;
         return line[(equals - spacesBefore)..].ToString();
     }
-
-    private readonly record struct Edit(int Position, int Length, string Text, int Order);
 }
