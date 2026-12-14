@@ -1,4 +1,5 @@
 using ConfigMind.Application;
+using ConfigMind.Application.Configuration;
 using ConfigMind.Application.Diagnostics;
 using ConfigMind.Application.Games;
 using ConfigMind.Infrastructure;
@@ -27,6 +28,7 @@ public sealed class DependencyInjectionTests
         Assert.NotNull(provider.GetRequiredService<IDiagnosticsService>());
         Assert.NotNull(provider.GetRequiredService<IGameDiscoveryService>());
         Assert.NotNull(provider.GetRequiredService<IGameLibraryService>());
+        Assert.NotNull(provider.GetRequiredService<IConfigurationDiscoveryService>());
         Assert.Contains(provider.GetServices<IGameDiscoveryProvider>(), p => p.Name == "Steam");
         Assert.Same(provider.GetRequiredService<IErrorJournal>(), provider.GetRequiredService<IErrorJournal>());
     }

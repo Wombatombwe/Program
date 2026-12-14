@@ -22,7 +22,7 @@ ConfigMind.Domain (net10.0)        ConfigMind.Infrastructure (net10.0)
 - The App project talks to Application services. Only the composition root touches Infrastructure.
 - These rules are checked by `LayerDependencyTests`.
 
-## What exists today (stages 0–2)
+## What exists today (stages 0–3)
 
 | Area | Implementation |
 | --- | --- |
@@ -38,3 +38,5 @@ ConfigMind.Domain (net10.0)        ConfigMind.Infrastructure (net10.0)
 | Games page | Scans on first open, can be re-run or cancelled, shows warnings with file paths |
 | Database | `%LOCALAPPDATA%\ConfigMind\configmind.db` (SQLite, WAL). `DatabaseMigrator` applies numbered migrations at startup, each in a transaction, after a verified backup to `backups\database` |
 | Game library | `GameLibraryService` + `SqliteGameRepository`: rescan merges by install folder (no duplicates), Steam games are marked missing only when their library was read completely (never deleted), atomic manual add, remove deletes manual entries and hides Steam entries so rescans do not bring them back; game files are never touched |
+| Config discovery | `ConfigScanLocationProvider` plans the game folder plus matching folders under Documents, Saved Games and AppData (one or two levels down); `FileTreeScanner` walks them breadth-first without following reparse points, within depth, entry and size limits; `ConfigFileClassifier` scores each file and explains why; `ConfigurationDiscoveryService` runs it off the UI thread with progress and cancellation |
+| Configs page | Pick a game, see where ConfigMind looks, add extra folders, scan or cancel; low-confidence results are hidden until the user asks for them |

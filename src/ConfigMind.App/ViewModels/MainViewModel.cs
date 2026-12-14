@@ -16,6 +16,7 @@ public sealed partial class MainViewModel : ObservableObject
         [
             new NavigationItem("Обзор", "\uE80F", typeof(DashboardViewModel)),
             new NavigationItem("Игры", "\uE7FC", typeof(GamesViewModel)),
+            new NavigationItem("Конфиги", "\uE713", typeof(ConfigFilesViewModel)),
             new NavigationItem("Диагностика", "\uE90F", typeof(DiagnosticsViewModel)),
         ];
 
