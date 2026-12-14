@@ -70,10 +70,11 @@ public static class FolderNameMatcher
                 continue;
             }
 
-            // A title inside a longer folder name ("Cyberpunk 2077 Settings"), or a folder named after the start
-            // of a title ("Skyrim" for the "Skyrim Special Edition" install folder). A word from the middle of
-            // a title ("Hunter" in "Monster Hunter Rise") is not enough.
-            if (folder.Contains(token, StringComparison.Ordinal) || token.StartsWith(folder, StringComparison.Ordinal))
+            // A title inside a longer folder name ("Cyberpunk 2077 Settings"), or a folder named after most of
+            // the start of a title ("Monster Hunter" for "Monster Hunter Rise"). A word from the middle of a title
+            // ("Hunter") or a short first word ("Dragon" for "Dragon Quest") is not enough.
+            if (folder.Contains(token, StringComparison.Ordinal)
+                || (token.StartsWith(folder, StringComparison.Ordinal) && folder.Length * 10 >= token.Length * 6))
             {
                 return true;
             }

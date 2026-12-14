@@ -46,7 +46,7 @@ One extension alone is not enough to call a file a game config (Master Plan §2.
 | Signal | Points |
 | --- | --- |
 | Config extension (`.ini .cfg .json .xml .toml .properties .conf .config .yaml .yml`) | +35 |
-| `.txt` whose content looks like `key=value` / `key:value` lines | +25 |
+| `.txt` whose content looks like `key=value` / `key:value` lines (takes the place of the +35 extension signal; the content row below still applies, as for every format) | +25 |
 | Name suggests settings (`config`, `settings`, `prefs`, `options`, `user`, `graphics`, `video`, `display`, `input`, `controls`, `keybind`, `launcher`, `engine`, `game`) | +25 |
 | Parent folder suggests settings (`config`, `configs`, `cfg`, `settings`, `prefs`, `saved`) | +15 |
 | Found under a matched user-profile folder (Documents, AppData, Saved Games) | +15 |

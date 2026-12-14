@@ -47,8 +47,10 @@ public sealed partial class ConfigFilesViewModel(
     [RelayCommand]
     private async Task LoadGamesAsync()
     {
-        var selectedId = SelectedGame?.Id;
         var entries = await library.GetLibraryAsync(CancellationToken.None);
+
+        // Read the selection after the await: the user may have picked a game while the library loaded.
+        var selectedId = SelectedGame?.Id;
 
         // Clearing the list makes the bound ComboBox push a null selection; that must not wipe the results
         // of the game that is about to be selected again.

@@ -20,6 +20,8 @@
                       AutomationProperties.Name="Игра">
                 <ComboBox.ItemTemplate>
                     <DataTemplate>
+                        <!-- The ComboBox keeps the standard light Windows look (white box and list), so dark text is
+                             deliberate here; the light theme brush would be unreadable on it. -->
                         <TextBlock Text="{Binding Installation.Name}" Foreground="Black" />
                     </DataTemplate>
                 </ComboBox.ItemTemplate>

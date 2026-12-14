@@ -156,6 +156,19 @@ public sealed class ConfigurationDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public void A_user_folder_that_repeats_a_planned_one_keeps_the_deeper_depth()
+    {
+        var game = Skyrim();
+        var myGamesFolder = _temp.Combine("profile", "Documents", "My Games", "Skyrim Special Edition");
+
+        var locations = CreateService().PlanLocations(game, new ConfigScanOptions { AdditionalRoots = [myGamesFolder] });
+
+        var planned = Assert.Single(locations, l => l.Root.EndsWith("Skyrim Special Edition", StringComparison.Ordinal)
+            && l.Root.Contains("My Games", StringComparison.Ordinal));
+        Assert.Equal(6, planned.MaxDepth);
+    }
+
+    [Fact]
     public void A_folder_fully_inside_a_deeper_location_is_not_planned_twice()
     {
         var outer = new ScanLocation(Path.Combine(_temp.Path, "a"), ScanLocationKind.Custom, 6, "outer");

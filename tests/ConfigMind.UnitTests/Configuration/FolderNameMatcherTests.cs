@@ -10,7 +10,7 @@ public sealed class FolderNameMatcherTests
 
     [Theory]
     [InlineData("The Elder Scrolls V: Skyrim Special Edition", "Skyrim Special Edition", "Skyrim Special Edition", true)]
-    [InlineData("The Elder Scrolls V: Skyrim Special Edition", "Skyrim Special Edition", "Skyrim", true)]
+    [InlineData("The Elder Scrolls V: Skyrim Special Edition", "Skyrim Special Edition", "Skyrim", false)]
     [InlineData("Cyberpunk 2077", "Cyberpunk 2077", "Cyberpunk 2077", true)]
     [InlineData("Cyberpunk 2077", "Cyberpunk 2077", "cyberpunk2077", true)]
     [InlineData("Minecraft", "Minecraft", ".minecraft", true)]
@@ -26,6 +26,7 @@ public sealed class FolderNameMatcherTests
     [InlineData("Final Fantasy XIV", "FINAL FANTASY XIV", "Final Fantasy", false)]
     [InlineData("Final Fantasy XV", "FINAL FANTASY XV", "Final Fantasy", false)]
     [InlineData("Monster Hunter Rise", "MonsterHunterRise", "Hunter", false)]
+    [InlineData("Dragon Quest XI S", "DRAGON QUEST XI S", "Dragon", false)]
     [InlineData("Monster Hunter Rise", "MonsterHunterRise", "Monster Hunter", true)]
     [InlineData("Final Fantasy XVI", "FINAL FANTASY XVI", "FINAL FANTASY XVI", true)]
     public void Matches_folders_by_normalised_name(string gameName, string installFolder, string folder, bool expected) =>

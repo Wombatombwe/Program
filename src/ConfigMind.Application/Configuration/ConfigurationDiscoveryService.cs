@@ -33,10 +33,10 @@ public sealed partial class ConfigurationDiscoveryService(
             planned.Add(new ScanLocation(root, ScanLocationKind.Custom, 6, "Папка, добавленная вручную"));
         }
 
-        // The same folder twice is scanned once (first reason wins).
+        // The same folder twice is scanned once, as deep as the deepest request (first reason wins on ties).
         var distinct = planned
             .GroupBy(l => InstallationPath.ToKey(l.Root), StringComparer.Ordinal)
-            .Select(g => g.First())
+            .Select(g => g.MaxBy(l => l.MaxDepth)!)
             .ToArray();
 
         // A folder already covered, to its full depth, by another planned folder is not listed twice.
