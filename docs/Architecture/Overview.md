@@ -36,3 +36,5 @@ ConfigMind.Domain (net10.0)        ConfigMind.Infrastructure (net10.0)
 | Game discovery | `GameDiscoveryService` runs every `IGameDiscoveryProvider`, isolates provider failures, merges duplicates by install folder |
 | Steam | `SteamRootLocator` (registry + default folders), `KeyValueParser` (text VDF), `SteamLibraryFolders`, `SteamAppManifest`, `SteamGameDiscoveryProvider` (read-only, size limits, broken files become warnings) |
 | Games page | Scans on first open, can be re-run or cancelled, shows warnings with file paths |
+| Database | `%LOCALAPPDATA%\ConfigMind\configmind.db` (SQLite, WAL). `DatabaseMigrator` applies numbered migrations at startup, each in a transaction, after a verified backup to `backups\database` |
+| Game library | `GameLibraryService` + `SqliteGameRepository`: rescan merges by install folder (no duplicates), Steam games not found again are marked missing (never deleted), manual add with folder check, remove deletes only the library entry |

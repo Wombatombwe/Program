@@ -14,7 +14,7 @@ public sealed class DashboardViewModel(ISystemEnvironment environment) : PageVie
     [
         new("Каркас приложения, журнал, диагностика", RoadmapStatus.Done),
         new("Поиск игр Steam", RoadmapStatus.Done),
-        new("Ручное добавление игр и сохранение библиотеки", RoadmapStatus.Planned),
+        new("Ручное добавление игр и сохранение библиотеки", RoadmapStatus.Done),
         new("Поиск конфигурационных файлов", RoadmapStatus.Planned),
         new("Разбор форматов INI, JSON, XML, CFG, TOML", RoadmapStatus.Planned),
         new("Стандартный и расширенный редакторы с diff", RoadmapStatus.Planned),

@@ -18,6 +18,7 @@
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
             <Button Content="Искать заново" Command="{Binding ScanCommand}" />
+            <Button Content="Добавить вручную…" Command="{Binding AddManualCommand}" />
             <Button Content="Отменить" Command="{Binding ScanCancelCommand}"
                     Visibility="{Binding ScanCommand.IsRunning, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>
@@ -25,28 +26,41 @@
 
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <TextBlock Text="Steam" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="Библиотека" Style="{StaticResource SectionTitle}" />
                 <TextBlock Text="Игры не найдены." Style="{StaticResource SecondaryText}"
                            Visibility="{Binding Games.Count, Converter={StaticResource ZeroToVisible}}" />
-                <ItemsControl ItemsSource="{Binding Games}" Focusable="False">
+                <ItemsControl x:Name="GamesList" ItemsSource="{Binding Games}" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Grid Margin="0,6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
-                                    <TextBox Text="{Binding InstallPath, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                                    <TextBlock FontSize="14">
+                                        <Run Text="{Binding Installation.Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                        <Run Text="  " />
+                                        <Run Text="{Binding Installation.Source, Mode=OneWay}" Foreground="{StaticResource SecondaryTextBrush}" />
+                                    </TextBlock>
+                                    <TextBox Text="{Binding Installation.InstallPath, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
                                              Background="Transparent" Foreground="{StaticResource SecondaryTextBrush}" Padding="0" />
                                 </StackPanel>
-                                <TextBlock x:Name="State" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center"
+                                <TextBlock x:Name="State" Grid.Column="1" Margin="16,0" VerticalAlignment="Center"
                                            Text="Установлена" Foreground="{StaticResource SuccessBrush}" />
+                                <Button Grid.Column="2" Content="Убрать" VerticalAlignment="Center"
+                                        ToolTip="Убрать из библиотеки ConfigMind. Файлы игры не удаляются."
+                                        Command="{Binding DataContext.RemoveCommand, ElementName=GamesList}"
+                                        CommandParameter="{Binding}" />
                             </Grid>
                             <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding IsFullyInstalled}" Value="False">
+                                <DataTrigger Binding="{Binding Installation.IsFullyInstalled}" Value="False">
                                     <Setter TargetName="State" Property="Text" Value="Установка не завершена" />
+                                    <Setter TargetName="State" Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                    <Setter TargetName="State" Property="Text" Value="Не найдена при последнем поиске" />
                                     <Setter TargetName="State" Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>

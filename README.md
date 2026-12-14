@@ -4,8 +4,8 @@ ConfigMind is a Windows desktop application that discovers, explains and safely 
 It finds standard and hidden configs (including mod settings), shows known and unknown parameters, explains them
 with clear confidence levels, and applies changes only through preview, backup and explicit user confirmation.
 
-> Status: **early development** (Master Plan stages 0–2). The app starts, finds installed Steam games and shows
-> a diagnostics panel. Saving the game library, manual game entries, config editing and AI are not implemented yet.
+> Status: **early development** (Master Plan stages 0–2). The app finds installed Steam games, keeps a game library
+> in SQLite (with manual entries) and shows a diagnostics panel. Config discovery, editing and AI are not implemented yet.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ dotnet test --solution ConfigMind.sln
 dotnet run --project src/ConfigMind.App
 ```
 
-Logs are written to `%LOCALAPPDATA%\ConfigMind\logs`.
+Logs are written to `%LOCALAPPDATA%\ConfigMind\logs`, the database to `%LOCALAPPDATA%\ConfigMind\configmind.db`.
 
 The core libraries and tests also build and run on Linux and macOS; the WPF app itself runs only on Windows.
 

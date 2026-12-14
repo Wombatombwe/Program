@@ -17,11 +17,19 @@ public sealed class AppPaths
 
         DataDirectory = Path.GetFullPath(dataDirectory);
         LogDirectory = Path.Combine(DataDirectory, "logs");
+        DatabasePath = Path.Combine(DataDirectory, "configmind.db");
+        DatabaseBackupDirectory = Path.Combine(DataDirectory, "backups", "database");
     }
 
     public string DataDirectory { get; }
 
     public string LogDirectory { get; }
+
+    /// <summary>SQLite database with ConfigMind's own metadata (library, later profiles and history).</summary>
+    public string DatabasePath { get; }
+
+    /// <summary>Copies of the database taken before each schema migration.</summary>
+    public string DatabaseBackupDirectory { get; }
 
     /// <summary>
     /// %LOCALAPPDATA%\ConfigMind on Windows; the equivalent per-user folder elsewhere (used by tests and CI).
