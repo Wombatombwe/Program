@@ -65,15 +65,25 @@ public sealed class GameLibraryService(
         }
 
         var installation = new GameInstallation(GameSource.Manual, Guid.NewGuid().ToString("N"), displayName, normalized);
-        var entry = await repository.TryAddAsync(installation, timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-        if (entry is null)
+
+        // Another add, a scan or a removal can change the same folder between our check and our insert.
+        // Retry a few times so the answer always comes with the entry it describes.
+        for (var attempt = 0; attempt < 3; attempt++)
         {
-            // Another add or a scan saved the same folder between the check above and this insert.
+            var entry = await repository.TryAddAsync(installation, timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+            if (entry is not null)
+            {
+                return new ManualAddResult(ManualAddStatus.Added, entry);
+            }
+
             existing = await repository.FindByInstallationKeyAsync(key, cancellationToken).ConfigureAwait(false);
-            return new ManualAddResult(ManualAddStatus.AlreadyInLibrary, existing);
+            if (existing is not null)
+            {
+                return new ManualAddResult(ManualAddStatus.AlreadyInLibrary, existing);
+            }
         }
 
-        return new ManualAddResult(ManualAddStatus.Added, entry);
+        throw new InvalidOperationException("The library changed repeatedly while adding this folder. Try again.");
     }
 
     public Task<bool> RemoveAsync(long id, CancellationToken cancellationToken) =>

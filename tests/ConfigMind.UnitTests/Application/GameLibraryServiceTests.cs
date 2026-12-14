@@ -67,8 +67,12 @@ public sealed class GameLibraryServiceTests : IDisposable
         _discovery.Next = new([SteamGameInLibrary("1", "a"), SteamGameInLibrary("2", "b")], [], SteamLibrary);
         await service.RescanAsync(Ct);
 
-        // Game 2's manifest is now broken: the library is not reported as completely scanned.
-        _discovery.Next = new([SteamGameInLibrary("1", "a")], [new DiscoveryIssue("Steam", DiscoveryIssueSeverity.Warning, "broken manifest")]);
+        // Game 2's manifest is now broken: its library is not reported as completely scanned,
+        // while another library is, so the set of complete libraries is not empty.
+        _discovery.Next = new(
+            [SteamGameInLibrary("1", "a")],
+            [new DiscoveryIssue("Steam", DiscoveryIssueSeverity.Warning, "broken manifest")],
+            [_db.Combine("OtherLibrary")]);
         var result = await service.RescanAsync(Ct);
 
         Assert.Equal(0, result.Counts.MarkedMissing);
