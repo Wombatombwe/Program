@@ -27,6 +27,9 @@ public sealed record KeyValueSyntax
     /// <summary>In whitespace-separated lines, <c>//</c> outside quotes starts a comment.</summary>
     public bool SlashCommentsAfterValue { get; init; }
 
+    /// <summary>Java properties: the key also ends at whitespace (<c>server-port 25565</c>).</summary>
+    public bool WhitespaceEndsKey { get; init; }
+
     /// <summary>Java properties: a line ending in an odd number of backslashes continues on the next line.</summary>
     public bool BackslashContinues { get; init; }
 

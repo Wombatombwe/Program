@@ -196,6 +196,35 @@ public sealed class KeyValueFormatTests
     }
 
     [Fact]
+    public void Properties_keys_also_end_at_whitespace()
+    {
+        var document = LoadText("server-port 25565\nmotd = Hello there\nkey\\ with\\ spaces=v\n", ConfigFormat.Properties);
+
+        Assert.Equal("25565", document.Find("", "server-port")!.Value);
+        Assert.Equal("Hello there", document.Find("", "motd")!.Value);
+        Assert.Equal("v", document.Find("", "key\\ with\\ spaces")!.Value);
+        Assert.Empty(document.Diagnostics);
+
+        document.SetValue("", "server-port", "25566");
+        document.SetValue("", "two words", "x");
+        Assert.False(Engine.Save(document).CanWrite);
+
+        var fresh = LoadText("server-port 25565\n", ConfigFormat.Properties);
+        fresh.SetValue("", "server-port", "25566");
+        fresh.SetValue("", "max-players", "5");
+        Assert.Equal("server-port 25566\nmax-players 5\n", SaveText(fresh));
+    }
+
+    [Fact]
+    public void Slashes_after_an_equals_sign_stay_in_a_cfg_value()
+    {
+        var document = LoadText("url = http://example.com // not a comment here\nfov 90 // a comment here\n", ConfigFormat.Cfg);
+
+        Assert.Equal("http://example.com // not a comment here", document.Find("", "url")!.Value);
+        Assert.Equal("90", document.Find("", "fov")!.Value);
+    }
+
+    [Fact]
     public void Escaped_separators_stay_in_a_properties_key()
     {
         var document = LoadText("a\\:b=c\nx\\=y:z\n", ConfigFormat.Properties);

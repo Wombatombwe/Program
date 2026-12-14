@@ -67,6 +67,11 @@ public sealed class KeyValueValidator(KeyValueSyntax syntax) : IConfigurationVal
             return false;
         }
 
+        if (syntax.WhitespaceEndsKey)
+        {
+            return !key.Any(char.IsWhiteSpace);
+        }
+
         if (!syntax.WhitespaceSeparates)
         {
             return true;

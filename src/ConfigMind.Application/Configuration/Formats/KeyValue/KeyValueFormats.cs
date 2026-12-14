@@ -48,6 +48,7 @@ public static class KeyValueFormats
         CommentPrefixes = ["#", "!"],
         Separators = "=:",
         BackslashContinues = true,
+        WhitespaceEndsKey = true,
         DefaultSeparator = "=",
     };
 

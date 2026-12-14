@@ -28,8 +28,9 @@
 
 ## Properties
 
-- Java properties as used by Minecraft `server.properties`: `key=value` or `key:value`, comments with `#` or `!`,
-  names case-sensitive.
+- Java properties as used by Minecraft `server.properties`: the key ends at the first unescaped `=`, `:` or
+  whitespace (`key=value`, `key = value`, `key value`); `\:`, `\=` and `\ ` stay part of the key. Comments with
+  `#` or `!`, names case-sensitive.
 - Escapes such as `§` are shown and edited exactly as written; ConfigMind does not decode them yet.
 - A line ending in an odd number of backslashes continues on the next line. Such files are shown but not
   written (critical), and a new value ending in a single backslash is refused.

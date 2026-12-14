@@ -96,6 +96,11 @@ public sealed class KeyValueParser(KeyValueSyntax syntax) : IConfigurationParser
     /// <summary>"key=value" or "key: value": the key runs to the first separator.</summary>
     private Found? ParseSeparatedLine(ReadOnlySpan<char> content, int indent)
     {
+        if (syntax.WhitespaceEndsKey)
+        {
+            return ParseJavaPropertiesLine(content, indent);
+        }
+
         var separator = FirstSeparator(content);
         if (separator < 0)
         {
@@ -110,6 +115,35 @@ public sealed class KeyValueParser(KeyValueSyntax syntax) : IConfigurationParser
 
         var (valueStart, valueEnd) = TrimRange(content, separator + 1, content.Length);
         return new Found(key.ToString(), valueStart, valueEnd);
+    }
+
+    /// <summary>
+    /// Java properties: the key ends at the first unescaped <c>=</c>, <c>:</c> or whitespace; then optional
+    /// spaces, at most one <c>=</c> or <c>:</c>, and more spaces come before the value
+    /// (<c>key=value</c>, <c>key = value</c>, <c>key value</c>).
+    /// </summary>
+    private Found? ParseJavaPropertiesLine(ReadOnlySpan<char> content, int indent)
+    {
+        var keyEnd = indent;
+        while (keyEnd < content.Length && !char.IsWhiteSpace(content[keyEnd]) && !syntax.Separators.Contains(content[keyEnd], StringComparison.Ordinal))
+        {
+            keyEnd += content[keyEnd] == '\\' ? 2 : 1;
+        }
+
+        keyEnd = Math.Min(keyEnd, content.Length);
+        if (keyEnd == indent)
+        {
+            return null;
+        }
+
+        var position = SkipSpaces(content, keyEnd);
+        if (position < content.Length && syntax.Separators.Contains(content[position], StringComparison.Ordinal))
+        {
+            position++;
+        }
+
+        var (valueStart, valueEnd) = TrimRange(content, position, content.Length);
+        return new Found(content[indent..keyEnd].ToString(), valueStart, valueEnd);
     }
 
     /// <summary>The first separator; in properties, <c>\:</c> and <c>\=</c> are part of the key, not separators.</summary>
@@ -134,7 +168,9 @@ public sealed class KeyValueParser(KeyValueSyntax syntax) : IConfigurationParser
 
     /// <summary>
     /// Source/Quake console line: <c>key value</c>, <c>key "value"</c> or <c>key = value</c>;
-    /// <c>bind "w" "+forward"</c> keeps the bound key in the key; <c>// comment</c> may follow.
+    /// <c>bind "w" "+forward"</c> keeps the bound key in the key. A <c>// comment</c> may follow a
+    /// whitespace-separated value only: in <c>key = value</c> lines <c>//</c> stays in the value, because
+    /// those files hold URLs and paths (<c>url=http://...</c>).
     /// </summary>
     private Found? ParseCommandLine(ReadOnlySpan<char> content, int indent)
     {
