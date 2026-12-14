@@ -51,9 +51,12 @@ public sealed class IniWriter : IConfigurationWriter
                 edits.Add(new Edit(position, 0, insertion, edits.Count));
             }
 
-            notes.Add(section.IsGlobal
-                ? "Новые параметры без секции добавлены в начало файла."
-                : $"Новые параметры добавлены после последнего параметра секции [{section.Name}].");
+            notes.Add((section.IsGlobal, anchor is null) switch
+            {
+                (true, true) => "Новые параметры без секции добавлены в начало файла.",
+                (true, false) => "Новые параметры без секции добавлены после последнего такого параметра, до первой секции.",
+                _ => $"Новые параметры добавлены после последнего параметра секции [{section.Name}].",
+            });
         }
 
         // One forward pass: copy the text between edits, so many edits on a large file stay linear.

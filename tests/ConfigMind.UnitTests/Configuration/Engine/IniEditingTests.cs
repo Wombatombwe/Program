@@ -336,6 +336,32 @@ public sealed class IniEditingTests
     }
 
     [Fact]
+    public void Notes_say_where_new_global_keys_went()
+    {
+        var empty = LoadText("[A]\nx=1\n");
+        empty.SetValue("", "top", "1");
+        var withKeys = LoadText("v=1\n[A]\nx=1\n");
+        withKeys.SetValue("", "w", "2");
+
+        Assert.Contains(Engine.Save(empty).FormattingNotes, n => n.Contains("в начало файла", StringComparison.Ordinal));
+        Assert.Contains(Engine.Save(withKeys).FormattingNotes, n => n.Contains("до первой секции", StringComparison.Ordinal));
+        Assert.Equal("v=1\nw=2\n[A]\nx=1\n", SaveText(withKeys));
+    }
+
+    [Fact]
+    public void A_loop_over_all_entries_may_add_keys_and_sections()
+    {
+        var document = Load("skyrim-prefs.ini");
+
+        foreach (var entry in document.AllEntries)
+        {
+            document.SetValue("Copy", entry.Key, entry.Value);
+        }
+
+        Assert.Equal("1", document.Find("Copy", "bFull Screen")!.Value);
+    }
+
+    [Fact]
     public void Edits_are_tracked()
     {
         var document = Load("skyrim-prefs.ini");

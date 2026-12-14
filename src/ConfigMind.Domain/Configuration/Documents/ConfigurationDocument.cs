@@ -57,7 +57,8 @@ public sealed class ConfigurationDocument
 
     public bool IsModified => _sections.Any(s => s.IsNew || s.Entries.Any(e => e.IsModified));
 
-    public IEnumerable<ConfigurationEntry> AllEntries => _sections.SelectMany(s => s.Entries);
+    /// <summary>A snapshot, so a loop over it may add keys or sections.</summary>
+    public IReadOnlyList<ConfigurationEntry> AllEntries => [.. _sections.SelectMany(s => s.Entries)];
 
     /// <summary>The first section with this name (a repeated header has more than one).</summary>
     public ConfigurationSection? FindSection(string name) =>
