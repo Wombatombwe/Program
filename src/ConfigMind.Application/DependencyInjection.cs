@@ -1,3 +1,4 @@
+using ConfigMind.Application.Configuration;
 using ConfigMind.Application.Diagnostics;
 using ConfigMind.Application.Games;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,7 @@ public static class DependencyInjection
         services.AddSingleton<IDiagnosticsService, DiagnosticsService>();
         services.AddSingleton<IGameDiscoveryService, GameDiscoveryService>();
         services.AddSingleton<IGameLibraryService, GameLibraryService>();
+        services.AddSingleton<IConfigurationDiscoveryService, ConfigurationDiscoveryService>();
 
         return services;
     }

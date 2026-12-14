@@ -1,0 +1,219 @@
+using System.Text;
+using ConfigMind.Domain.Configuration;
+
+namespace ConfigMind.Application.Configuration;
+
+/// <summary>
+/// Scores how likely a file is to hold game settings. Pure logic; the scoring table is documented in
+/// docs/Research/Config-Locations.md. One signal alone (such as the extension) only reaches Low confidence.
+/// </summary>
+public static class ConfigFileClassifier
+{
+    public const int HighThreshold = 70;
+    public const int MediumThreshold = 50;
+    public const int LowThreshold = 25;
+
+    private static readonly Dictionary<string, ConfigFormat> ConfigExtensions = new(StringComparer.Ordinal)
+    {
+        [".ini"] = ConfigFormat.Ini,
+        [".cfg"] = ConfigFormat.Cfg,
+        [".conf"] = ConfigFormat.Cfg,
+        [".json"] = ConfigFormat.Json,
+        [".xml"] = ConfigFormat.Xml,
+        [".config"] = ConfigFormat.Xml,
+        [".toml"] = ConfigFormat.Toml,
+        [".yaml"] = ConfigFormat.Yaml,
+        [".yml"] = ConfigFormat.Yaml,
+        [".properties"] = ConfigFormat.Properties,
+    };
+
+    /// <summary>Extensions that are never settings: skipped without reading the file.</summary>
+    private static readonly HashSet<string> NeverConfigExtensions = new(StringComparer.Ordinal)
+    {
+        ".exe", ".dll", ".pdb", ".sys", ".msi", ".pak", ".bsa", ".ba2", ".esm", ".esp", ".esl", ".archive", ".bundle",
+        ".assets", ".resource", ".ucas", ".utoc", ".bk2", ".bik", ".mp4", ".webm", ".wav", ".ogg", ".mp3", ".wem",
+        ".png", ".jpg", ".jpeg", ".dds", ".tga", ".bmp", ".gif", ".ico", ".ttf", ".otf", ".zip", ".7z", ".rar",
+        ".log", ".dmp", ".mdmp", ".tmp", ".bak", ".lock", ".jar", ".class", ".pyc",
+    };
+
+    private static readonly string[] SettingsNameHints =
+    [
+        "config", "setting", "pref", "option", "user", "graphic", "video", "display", "input", "control",
+        "keybind", "binding", "launcher", "engine", "game", "custom", "profile",
+    ];
+
+    private static readonly HashSet<string> SettingsFolderHints = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "config", "configs", "configuration", "cfg", "settings", "prefs", "preferences", "saved", "options",
+    };
+
+    /// <summary>Cheap check before any file is opened.</summary>
+    public static bool IsWorthReading(ScannedFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return !NeverConfigExtensions.Contains(file.Extension);
+    }
+
+    /// <summary>Returns null when the file does not reach <see cref="LowThreshold"/>.</summary>
+    public static DiscoveredConfigFile? Classify(ScannedFile file, ReadOnlySpan<byte> head)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        var reasons = new List<string>();
+        var score = 0;
+        var nameHint = HasSettingsName(file.FileName);
+
+        if (head.IndexOf((byte)0) >= 0 && !HasUtf16Bom(head))
+        {
+            // Binary: listed only when the name clearly says settings, and never as editable.
+            if (!nameHint)
+            {
+                return null;
+            }
+
+            return new DiscoveredConfigFile(file.Path, file.SizeBytes, file.LastModified, ConfigFormat.Binary,
+                LowThreshold, DiscoveryConfidence.Low,
+                ["Имя похоже на файл настроек", "Двоичный формат: только просмотр"], file.Location);
+        }
+
+        var text = Decode(head);
+        var format = ConfigExtensions.GetValueOrDefault(file.Extension, ConfigFormat.Unknown);
+
+        if (format != ConfigFormat.Unknown)
+        {
+            score += 35;
+            reasons.Add($"Расширение {file.Extension}");
+        }
+        else if (file.Extension is ".txt" or "" && LooksLikeKeyValue(text))
+        {
+            format = ConfigFormat.KeyValueText;
+            score += 25;
+            reasons.Add("Текст из строк вида ключ=значение");
+        }
+        else
+        {
+            return null;
+        }
+
+        if (nameHint)
+        {
+            score += 25;
+            reasons.Add("Имя похоже на файл настроек");
+        }
+
+        if (SettingsFolderHints.Contains(file.ParentFolderName))
+        {
+            score += 15;
+            reasons.Add($"Лежит в папке «{file.ParentFolderName}»");
+        }
+
+        if (file.Location.IsUserProfileLocation)
+        {
+            score += 15;
+            reasons.Add("Найден в папке игры в профиле пользователя");
+        }
+
+        if (ContentMatches(format, text))
+        {
+            // A JSON or XML file starting with { or < says little: data files look the same as settings.
+            score += format is ConfigFormat.Json or ConfigFormat.Xml ? 10 : 20;
+            reasons.Add("Содержимое соответствует формату");
+        }
+
+        if (score < LowThreshold)
+        {
+            return null;
+        }
+
+        var confidence = score >= HighThreshold ? DiscoveryConfidence.High
+            : score >= MediumThreshold ? DiscoveryConfidence.Medium
+            : DiscoveryConfidence.Low;
+
+        return new DiscoveredConfigFile(file.Path, file.SizeBytes, file.LastModified, format, score, confidence, reasons, file.Location);
+    }
+
+    private static bool HasSettingsName(string fileName)
+    {
+        var name = Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant();
+        return SettingsNameHints.Any(h => name.Contains(h, StringComparison.Ordinal));
+    }
+
+    private static bool HasUtf16Bom(ReadOnlySpan<byte> head) =>
+        head.Length >= 2 && ((head[0] == 0xFF && head[1] == 0xFE) || (head[0] == 0xFE && head[1] == 0xFF));
+
+    private static string Decode(ReadOnlySpan<byte> head)
+    {
+        if (HasUtf16Bom(head))
+        {
+            return (head[0] == 0xFF ? Encoding.Unicode : Encoding.BigEndianUnicode).GetString(head[2..]);
+        }
+
+        if (head.Length >= 3 && head[0] == 0xEF && head[1] == 0xBB && head[2] == 0xBF)
+        {
+            head = head[3..];
+        }
+
+        return Encoding.UTF8.GetString(head);
+    }
+
+    internal static bool ContentMatches(ConfigFormat format, string text)
+    {
+        var trimmed = text.TrimStart();
+        return format switch
+        {
+            ConfigFormat.Json => trimmed.StartsWith('{') || trimmed.StartsWith('['),
+            ConfigFormat.Xml => trimmed.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith('<'),
+            ConfigFormat.Ini => HasIniSection(text) && LooksLikeKeyValue(text),
+            ConfigFormat.Toml => LooksLikeKeyValue(text),
+            ConfigFormat.Cfg or ConfigFormat.Properties or ConfigFormat.KeyValueText or ConfigFormat.Yaml => LooksLikeKeyValue(text),
+            _ => false,
+        };
+    }
+
+    private static bool HasIniSection(string text) =>
+        Lines(text).Any(l => l.StartsWith('[') && l.EndsWith(']') && l.Length > 2);
+
+    /// <summary>At least two lines and most meaningful lines look like key=value, key:value or "key value".</summary>
+    internal static bool LooksLikeKeyValue(string text)
+    {
+        var meaningful = 0;
+        var pairs = 0;
+        foreach (var line in Lines(text))
+        {
+            if (line.StartsWith('#') || line.StartsWith(';') || line.StartsWith("//", StringComparison.Ordinal)
+                || (line.StartsWith('[') && line.EndsWith(']')))
+            {
+                continue;
+            }
+
+            meaningful++;
+            var separator = line.IndexOfAny(['=', ':']);
+            if (separator > 0 && separator < 128)
+            {
+                // Keys are short: at most three words ("bFull Screen" in Skyrim.ini has a space).
+                if (line[..separator].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 3)
+                {
+                    pairs++;
+                }
+            }
+            else if (IsSpaceSeparatedPair(line))
+            {
+                pairs++; // "key value" as in Source engine .cfg files
+            }
+        }
+
+        return pairs >= 2 && pairs * 10 >= meaningful * 7;
+    }
+
+    /// <summary>"sensitivity 2.5" or "bind w +forward": an identifier followed by one or two values.</summary>
+    private static bool IsSpaceSeparatedPair(string line)
+    {
+        var tokens = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return tokens.Length is 2 or 3
+            && line.Length < 256
+            && tokens[0].All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or '-' or '+');
+    }
+
+    private static IEnumerable<string> Lines(string text) =>
+        text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0);
+}

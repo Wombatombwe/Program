@@ -19,6 +19,9 @@
         <DataTemplate DataType="{x:Type vm:GamesViewModel}">
             <views:GamesView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ConfigFilesViewModel}">
+            <views:ConfigFilesView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}">
             <views:DiagnosticsView />
         </DataTemplate>

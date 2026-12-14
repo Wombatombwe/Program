@@ -1,0 +1,106 @@
+<UserControl x:Class="ConfigMind.App.Views.ConfigFilesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:ConfigMind.App.ViewModels"
+             xmlns:conv="clr-namespace:ConfigMind.App.Converters"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:ConfigFilesViewModel}">
+    <UserControl.Resources>
+        <conv:ZeroToVisibleConverter x:Key="ZeroToVisible" />
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+
+    <StackPanel x:Name="Root">
+        <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <ComboBox ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame}" MinWidth="320" Margin="0,0,8,0"
+                      AutomationProperties.Name="Игра">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Installation.Name}" Foreground="Black" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Content="Найти конфиги" Command="{Binding ScanCommand}" />
+            <Button Content="Отменить" Command="{Binding ScanCancelCommand}"
+                    Visibility="{Binding ScanCommand.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+            <Button Content="Добавить папку…" Command="{Binding AddFolderCommand}" />
+        </StackPanel>
+        <TextBlock Text="{Binding StatusText}" Style="{StaticResource SecondaryText}" />
+        <TextBlock Text="{Binding StatisticsText}" Style="{StaticResource SecondaryText}" Margin="0,2,0,12" />
+
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Где ищем" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="Для этой игры не найдено ни одной папки." Style="{StaticResource SecondaryText}"
+                           Visibility="{Binding Locations.Count, Converter={StaticResource ZeroToVisible}}" />
+                <ItemsControl ItemsSource="{Binding Locations}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,3">
+                                <TextBlock Text="{Binding Root}" />
+                                <TextBlock Text="{Binding Reason}" Style="{StaticResource SecondaryText}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding ExtraFolders}" Focusable="False" Margin="0,6,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="{Binding}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <Button Content="Не искать здесь"
+                                        Command="{Binding DataContext.RemoveFolderCommand, ElementName=Root}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <CheckBox DockPanel.Dock="Right" Content="Показывать низкую уверенность" IsChecked="{Binding ShowLowConfidence}"
+                              Foreground="{StaticResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="Найденные файлы" Style="{StaticResource SectionTitle}" Margin="0" />
+                </DockPanel>
+                <TextBlock Text="Пока ничего не найдено." Style="{StaticResource SecondaryText}"
+                           Visibility="{Binding Files.Count, Converter={StaticResource ZeroToVisible}}" />
+                <ItemsControl ItemsSource="{Binding Files}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding RelativePath}" FontWeight="SemiBold" />
+                                    <TextBox Text="{Binding Path, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Padding="0"
+                                             Background="Transparent" Foreground="{StaticResource SecondaryTextBrush}" />
+                                    <TextBlock Text="{Binding Details}" Style="{StaticResource SecondaryText}" />
+                                    <TextBlock Text="{Binding Reasons}" Style="{StaticResource SecondaryText}" FontStyle="Italic" />
+                                </StackPanel>
+                                <TextBlock x:Name="Confidence" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Top"
+                                           Text="{Binding ConfidenceText}" Foreground="{StaticResource SecondaryTextBrush}" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Confidence}" Value="High">
+                                    <Setter TargetName="Confidence" Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Confidence}" Value="Medium">
+                                    <Setter TargetName="Confidence" Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>
