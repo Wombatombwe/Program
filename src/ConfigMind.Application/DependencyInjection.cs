@@ -1,4 +1,6 @@
 using ConfigMind.Application.Configuration;
+using ConfigMind.Application.Configuration.Engine;
+using ConfigMind.Application.Configuration.Formats.Ini;
 using ConfigMind.Application.Diagnostics;
 using ConfigMind.Application.Games;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +20,9 @@ public static class DependencyInjection
         services.AddSingleton<IGameDiscoveryService, GameDiscoveryService>();
         services.AddSingleton<IGameLibraryService, GameLibraryService>();
         services.AddSingleton<IConfigurationDiscoveryService, ConfigurationDiscoveryService>();
+        services.AddSingleton(IniFormat.Create());
+        services.AddSingleton<IConfigurationFormatRegistry, ConfigurationFormatRegistry>();
+        services.AddSingleton<IConfigurationEngine, ConfigurationEngine>();
 
         return services;
     }
