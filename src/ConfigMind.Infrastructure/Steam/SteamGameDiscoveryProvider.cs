@@ -42,6 +42,7 @@ public sealed partial class SteamGameDiscoveryProvider(
     {
         var games = new List<GameInstallation>();
         var issues = new List<DiscoveryIssue>();
+        var completeLibraries = new List<string>();
 
         var roots = rootLocator.FindSteamRoots();
         if (roots.Count == 0)
@@ -53,11 +54,16 @@ public sealed partial class SteamGameDiscoveryProvider(
         foreach (var library in FindLibraries(roots, issues))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var issuesBefore = issues.Count;
             ScanLibrary(library, games, issues, cancellationToken);
+            if (issues.Count == issuesBefore)
+            {
+                completeLibraries.Add(library);
+            }
         }
 
         LogScanFinished(games.Count, issues.Count);
-        return new GameDiscoveryResult(games, issues);
+        return new GameDiscoveryResult(games, issues, completeLibraries);
     }
 
     private static List<string> FindLibraries(IReadOnlyList<string> roots, List<DiscoveryIssue> issues)

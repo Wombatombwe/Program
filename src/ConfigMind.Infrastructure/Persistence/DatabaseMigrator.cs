@@ -22,7 +22,11 @@ public sealed partial class DatabaseMigrator(
         ValidateSequence(migrations);
 
         var latest = migrations.Count == 0 ? 0 : migrations[^1].Version;
-        Directory.CreateDirectory(Path.GetDirectoryName(connections.DatabasePath)!);
+        var directory = Path.GetDirectoryName(Path.GetFullPath(connections.DatabasePath));
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
 
         using var connection = connections.Open();
         var current = GetVersion(connection);
@@ -49,7 +53,14 @@ public sealed partial class DatabaseMigrator(
 
         foreach (var migration in migrations.Where(m => m.Version > current))
         {
-            using var transaction = connection.BeginTransaction();
+            // BEGIN IMMEDIATE takes the write lock, then the version is read again inside the transaction:
+            // if another ConfigMind instance applied this migration meanwhile, it is skipped.
+            using var transaction = connection.BeginTransaction(deferred: false);
+            if (GetVersion(connection, transaction) >= migration.Version)
+            {
+                continue;
+            }
+
             Execute(connection, migration.Sql, transaction);
             Execute(connection, $"PRAGMA user_version = {migration.Version.ToString(CultureInfo.InvariantCulture)};", transaction);
             transaction.Commit();
@@ -59,9 +70,10 @@ public sealed partial class DatabaseMigrator(
         return new DatabaseMigrationResult(current, latest, backupPath);
     }
 
-    internal static int GetVersion(SqliteConnection connection)
+    internal static int GetVersion(SqliteConnection connection, SqliteTransaction? transaction = null)
     {
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "PRAGMA user_version;";
         return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }

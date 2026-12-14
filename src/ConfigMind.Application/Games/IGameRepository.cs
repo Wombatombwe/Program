@@ -11,17 +11,23 @@ public interface IGameRepository
 
     /// <summary>
     /// Applies one scan in a single transaction: inserts new installations, updates known ones,
-    /// and marks <paramref name="missingSource"/> entries that were not found as missing.
+    /// and marks entries as missing when they were not found again, but only if their library folder
+    /// is in <paramref name="completelyScannedLibraryKeys"/> (installation keys of fully read libraries).
     /// </summary>
     Task<LibraryMergeCounts> MergeScanAsync(
         IReadOnlyList<GameInstallation> found,
-        GameSource missingSource,
+        IReadOnlySet<string> completelyScannedLibraryKeys,
         DateTimeOffset scannedAt,
         CancellationToken cancellationToken);
 
-    Task<GameLibraryEntry> AddAsync(GameInstallation installation, DateTimeOffset addedAt, CancellationToken cancellationToken);
+    /// <summary>Adds an installation. Returns null when its folder is already in the library.</summary>
+    Task<GameLibraryEntry?> TryAddAsync(GameInstallation installation, DateTimeOffset addedAt, CancellationToken cancellationToken);
 
-    /// <summary>Removes the library entry only. Returns false when it did not exist.</summary>
+    /// <summary>
+    /// Removes an entry from the library view: manual entries are deleted, launcher entries are hidden so a
+    /// rescan does not bring them back (adding the folder manually shows it again). Game files are never touched.
+    /// Returns false when there was nothing to remove.
+    /// </summary>
     Task<bool> RemoveAsync(long id, CancellationToken cancellationToken);
 }
 

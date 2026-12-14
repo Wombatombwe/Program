@@ -69,6 +69,51 @@ public sealed class DatabaseMigratorTests
     }
 
     [Fact]
+    public void A_migration_applied_meanwhile_by_another_instance_is_skipped()
+    {
+        using var db = new TestDatabase(migrate: false);
+        var second = new Migration(2, "second", "CREATE TABLE B (X INTEGER);");
+        var migrations = new InterleavingList(
+            [new(1, "first", "CREATE TABLE A (X INTEGER);"), second],
+            beforeYieldingVersion: 2,
+            otherInstance: () =>
+            {
+                // Another ConfigMind instance applies migration 2 between this instance's transactions.
+                using var other = db.Connections.Open();
+                using var command = other.CreateCommand();
+                command.CommandText = second.Sql + " PRAGMA user_version = 2;";
+                command.ExecuteNonQuery();
+            });
+
+        db.CreateMigrator().Migrate(migrations);
+
+        Assert.Equal(2L, db.Scalar("PRAGMA user_version;"));
+    }
+
+    /// <summary>Runs an action just before the enumerator hands out a given migration.</summary>
+    private sealed class InterleavingList(List<Migration> items, int beforeYieldingVersion, Action otherInstance) : IReadOnlyList<Migration>
+    {
+        public Migration this[int index] => items[index];
+
+        public int Count => items.Count;
+
+        public IEnumerator<Migration> GetEnumerator()
+        {
+            foreach (var item in items)
+            {
+                if (item.Version == beforeYieldingVersion)
+                {
+                    otherInstance();
+                }
+
+                yield return item;
+            }
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Fact]
     public void Refuses_a_database_from_a_newer_version()
     {
         using var db = new TestDatabase();

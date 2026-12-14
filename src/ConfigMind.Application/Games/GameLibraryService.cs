@@ -14,15 +14,16 @@ public sealed class GameLibraryService(
     {
         var discovered = await discovery.DiscoverAsync(cancellationToken).ConfigureAwait(false);
 
-        // Only Steam entries can go missing for now. If the Steam provider itself failed,
-        // do not mark everything as missing because of it.
-        var steamFailed = discovered.Issues.Any(i => i.Severity == DiscoveryIssueSeverity.Error && i.Provider == "Steam");
-        var steamGames = discovered.Games.Where(g => g.Source == GameSource.Steam).ToArray();
+        // Games can only go missing from libraries that were read completely. A failed provider,
+        // a disconnected drive or a broken manifest leaves the saved entries as they were.
+        var completeLibraries = discovered.CompletelyScannedLocations
+            .Select(InstallationPath.ToKey)
+            .ToHashSet(StringComparer.Ordinal);
 
         cancellationToken.ThrowIfCancellationRequested();
-        var counts = steamFailed
-            ? new LibraryMergeCounts(0, 0, 0)
-            : await repository.MergeScanAsync(steamGames, GameSource.Steam, timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var counts = await repository
+            .MergeScanAsync(discovered.Games, completeLibraries, timeProvider.GetUtcNow(), cancellationToken)
+            .ConfigureAwait(false);
 
         var library = await repository.GetAllAsync(cancellationToken).ConfigureAwait(false);
         return new LibraryScanResult(library, discovered.Issues, counts);
@@ -64,8 +65,25 @@ public sealed class GameLibraryService(
         }
 
         var installation = new GameInstallation(GameSource.Manual, Guid.NewGuid().ToString("N"), displayName, normalized);
-        var entry = await repository.AddAsync(installation, timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-        return new ManualAddResult(ManualAddStatus.Added, entry);
+
+        // Another add, a scan or a removal can change the same folder between our check and our insert.
+        // Retry a few times so the answer always comes with the entry it describes.
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var entry = await repository.TryAddAsync(installation, timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+            if (entry is not null)
+            {
+                return new ManualAddResult(ManualAddStatus.Added, entry);
+            }
+
+            existing = await repository.FindByInstallationKeyAsync(key, cancellationToken).ConfigureAwait(false);
+            if (existing is not null)
+            {
+                return new ManualAddResult(ManualAddStatus.AlreadyInLibrary, existing);
+            }
+        }
+
+        throw new InvalidOperationException("The library changed repeatedly while adding this folder. Try again.");
     }
 
     public Task<bool> RemoveAsync(long id, CancellationToken cancellationToken) =>
