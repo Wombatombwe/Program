@@ -56,11 +56,16 @@ public sealed class IniWriter : IConfigurationWriter
                 : $"Новые параметры добавлены после последнего параметра секции [{section.Name}].");
         }
 
-        var result = new StringBuilder(text);
-        foreach (var edit in edits.OrderByDescending(e => e.Position).ThenByDescending(e => e.Order))
+        // One forward pass: copy the text between edits, so many edits on a large file stay linear.
+        var result = new StringBuilder(text.Length + 64);
+        var copied = 0;
+        foreach (var edit in edits.OrderBy(e => e.Position).ThenBy(e => e.Order))
         {
-            result.Remove(edit.Position, edit.Length).Insert(edit.Position, edit.Text);
+            result.Append(text, copied, edit.Position - copied).Append(edit.Text);
+            copied = edit.Position + edit.Length;
         }
+
+        result.Append(text, copied, text.Length - copied);
 
         AppendNewSections(document, result, eol, separator, notes);
         return result.ToString();

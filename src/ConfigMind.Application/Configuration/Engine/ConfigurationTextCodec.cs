@@ -133,12 +133,8 @@ public static class ConfigurationTextCodec
             }
         }
 
-        // Windows games: CRLF unless the file says otherwise.
+        // The most common ending; CRLF on ties and in files without line breaks (Windows games).
         var ending = crlf >= lf && crlf >= cr ? "\r\n" : lf >= cr ? "\n" : "\r";
-        if (crlf + lf + cr == 0)
-        {
-            ending = "\r\n";
-        }
 
         var kinds = (crlf > 0 ? 1 : 0) + (lf > 0 ? 1 : 0) + (cr > 0 ? 1 : 0);
         var endsWithNewline = text.Length > 0 && text[^1] is '\n' or '\r';

@@ -4,6 +4,7 @@ namespace ConfigMind.Domain.Configuration.Documents;
 public sealed class ConfigurationSection
 {
     private readonly List<ConfigurationEntry> _entries = [];
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<ConfigurationEntry> _readOnlyEntries;
 
     /// <summary>A section read from the file.</summary>
     public ConfigurationSection(string name, int line, TextSpan? headerLineSpan)
@@ -13,10 +14,16 @@ public sealed class ConfigurationSection
         Name = name;
         Line = line;
         HeaderLineSpan = headerLineSpan;
+        _readOnlyEntries = _entries.AsReadOnly();
     }
 
     /// <summary>A section the user adds.</summary>
-    public static ConfigurationSection CreateNew(string name) => new(name, 0, null) { IsNew = true };
+    public static ConfigurationSection CreateNew(string name)
+    {
+        // An empty name is the global section, which every document already has.
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        return new(name, 0, null) { IsNew = true };
+    }
 
     /// <summary>Empty for the global section.</summary>
     public string Name { get; }
@@ -34,7 +41,8 @@ public sealed class ConfigurationSection
     /// <summary>This header appears more than once in the file.</summary>
     public bool IsDuplicate { get; set; }
 
-    public IReadOnlyList<ConfigurationEntry> Entries => _entries;
+    /// <summary>A read-only view: entries change only through <see cref="AddParsed"/> and <see cref="AddNew"/>.</summary>
+    public IReadOnlyList<ConfigurationEntry> Entries => _readOnlyEntries;
 
     /// <summary>Adds an entry read from the file (used by parsers).</summary>
     public void AddParsed(ConfigurationEntry entry)

@@ -13,6 +13,8 @@ public sealed class IniValidator : IConfigurationValidator
         var problems = new List<ConfigurationDiagnostic>();
         foreach (var section in document.Sections)
         {
+            // New keys have no line yet: point at their section's header (0 for a new section).
+            var place = section.Line;
             if (section.IsNew && (section.Name.Trim().Length == 0 || section.Name != section.Name.Trim()
                 || section.Name.IndexOfAny(['[', ']', '\r', '\n']) >= 0))
             {
@@ -24,18 +26,18 @@ public sealed class IniValidator : IConfigurationValidator
             {
                 if (entry.IsNew && !IsValidKey(entry.Key))
                 {
-                    problems.Add(ConfigurationDiagnostic.Critical(0, 0,
-                        $"Ключ «{entry.Key}» не подходит для INI: он не должен быть пустым, начинаться с ; # [ или пробела, содержать = или перенос строки."));
+                    problems.Add(ConfigurationDiagnostic.Critical(place, 0,
+                        $"Ключ «{entry.Key}» в секции {SectionLabel(section)} не подходит для INI: он не должен быть пустым, начинаться с ; # [ или пробела, содержать = или перенос строки."));
                 }
 
                 if (entry.Value.IndexOfAny(['\r', '\n', '\0']) >= 0)
                 {
-                    problems.Add(ConfigurationDiagnostic.Critical(entry.Line, 0,
+                    problems.Add(ConfigurationDiagnostic.Critical(entry.IsNew ? place : entry.Line, 0,
                         $"Значение «{entry.Key}» содержит перенос строки или нулевой символ: в INI значение занимает одну строку."));
                 }
                 else if (entry.Value.Length > 0 && (char.IsWhiteSpace(entry.Value[0]) || char.IsWhiteSpace(entry.Value[^1])))
                 {
-                    problems.Add(ConfigurationDiagnostic.Critical(entry.Line, 0,
+                    problems.Add(ConfigurationDiagnostic.Critical(entry.IsNew ? place : entry.Line, 0,
                         $"Значение «{entry.Key}» начинается или заканчивается пробелом: при чтении INI такие пробелы теряются."));
                 }
             }
@@ -43,6 +45,9 @@ public sealed class IniValidator : IConfigurationValidator
 
         return problems;
     }
+
+    private static string SectionLabel(ConfigurationSection section) =>
+        section.IsGlobal ? "без имени (начало файла)" : $"[{section.Name}]";
 
     private static bool IsValidKey(string key) =>
         key.Length > 0

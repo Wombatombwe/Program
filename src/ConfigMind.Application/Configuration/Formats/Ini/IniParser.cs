@@ -57,7 +57,15 @@ public sealed class IniParser : IConfigurationParser
                     diagnostics.Add(ConfigurationDiagnostic.Warning(line.Number, close + 2, "После заголовка секции есть лишний текст; он сохранится как есть."));
                 }
 
-                var section = new ConfigurationSection(content[(indent + 1)..close].Trim().ToString(), line.Number, lineSpan);
+                var name = content[(indent + 1)..close].Trim().ToString();
+                if (name.Length == 0)
+                {
+                    // "[]" would make a second unnamed section, indistinguishable from the global one.
+                    diagnostics.Add(ConfigurationDiagnostic.Critical(line.Number, indent + 1, "У секции пустое имя: «[]»."));
+                    continue;
+                }
+
+                var section = new ConfigurationSection(name, line.Number, lineSpan);
                 if (firstSection.TryGetValue(section.Name, out var earlier))
                 {
                     earlier.IsDuplicate = true;

@@ -22,16 +22,17 @@ public sealed class ConfigurationDocument
         ArgumentNullException.ThrowIfNull(diagnostics);
         ArgumentNullException.ThrowIfNull(nameComparer);
 
-        if (sections.Count == 0 || !sections[0].IsGlobal)
+        if (sections.Count == 0 || !sections[0].IsGlobal || sections.Skip(1).Any(s => s.IsGlobal))
         {
-            throw new ArgumentException("The first section must be the global one.", nameof(sections));
+            throw new ArgumentException("The first section, and only the first, must be the global one.", nameof(sections));
         }
 
         Format = format;
         OriginalText = originalText;
         Layout = layout;
         _sections = [.. sections];
-        Diagnostics = diagnostics;
+        Sections = _sections.AsReadOnly();
+        Diagnostics = [.. diagnostics]; // a copy: HasCriticalErrors must not change behind the document's back
         NameComparer = nameComparer;
     }
 
@@ -42,7 +43,7 @@ public sealed class ConfigurationDocument
     public TextLayout Layout { get; }
 
     /// <summary>The global section first, then the sections in file order, then new ones.</summary>
-    public IReadOnlyList<ConfigurationSection> Sections => _sections;
+    public IReadOnlyList<ConfigurationSection> Sections { get; }
 
     public IReadOnlyList<ConfigurationDiagnostic> Diagnostics { get; }
 
@@ -75,6 +76,7 @@ public sealed class ConfigurationDocument
     {
         ArgumentNullException.ThrowIfNull(name);
 
+        // "" finds the global section, so a second global section is never created.
         if (FindSection(name) is { } existing)
         {
             return existing;

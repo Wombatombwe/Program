@@ -281,6 +281,61 @@ public sealed class IniEditingTests
     }
 
     [Fact]
+    public void An_empty_section_name_is_critical_and_never_a_second_global_section()
+    {
+        var document = LoadText("a=1\n[]\nb=2\n");
+
+        Assert.Contains(document.Diagnostics, d => d.IsCritical && d.Line == 2);
+        Assert.Single(document.Sections, s => s.IsGlobal);
+        Assert.Same(document.Global, document.GetOrAddSection(""));
+        Assert.Throws<ArgumentException>(() => ConfigurationSection.CreateNew(""));
+    }
+
+    [Fact]
+    public void A_bad_new_key_is_reported_at_its_section_header()
+    {
+        var document = Load("skyrim-prefs.ini");
+
+        document.SetValue("General", "bad=key", "1");
+        var saved = Engine.Save(document);
+
+        Assert.Contains(saved.Diagnostics, d => d.IsCritical && d.Line == 9 && d.Message.Contains("[General]", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Collections_cannot_be_changed_from_outside()
+    {
+        var diagnostics = new List<ConfigurationDiagnostic>();
+        var global = new ConfigurationSection("", 0, null);
+        var document = new ConfigurationDocument(ConfigFormat.Ini, "", ConfigurationTextCodec.Decode([]).Layout, [global], diagnostics, StringComparer.OrdinalIgnoreCase);
+
+        diagnostics.Add(ConfigurationDiagnostic.Critical(1, 1, "added later"));
+
+        Assert.False(document.HasCriticalErrors);
+        Assert.False(global.Entries is IList<ConfigurationEntry> { IsReadOnly: false });
+        Assert.False(document.Sections is IList<ConfigurationSection> { IsReadOnly: false });
+        Assert.Throws<ArgumentException>(() => new ConfigurationDocument(ConfigFormat.Ini, "",
+            document.Layout, [global, new ConfigurationSection("", 0, null)], [], StringComparer.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Many_edits_on_one_file_all_land_in_place()
+    {
+        var text = "[S]\n" + string.Concat(Enumerable.Range(0, 2000).Select(i => $"k{i}={i}\n"));
+        var document = LoadText(text);
+
+        for (var i = 0; i < 2000; i += 2)
+        {
+            document.SetValue("S", $"k{i}", $"v{i}");
+        }
+
+        var written = SaveText(document);
+
+        Assert.Contains("k0=v0\nk1=1\nk2=v2\n", written, StringComparison.Ordinal);
+        Assert.EndsWith("k1998=v1998\nk1999=1999\n", written, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Edits_are_tracked()
     {
         var document = Load("skyrim-prefs.ini");
