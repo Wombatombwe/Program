@@ -1,4 +1,6 @@
 using ConfigMind.Application.Diagnostics;
+using ConfigMind.Application.Games;
+using ConfigMind.Infrastructure.Steam;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ConfigMind.Infrastructure;
@@ -12,6 +14,9 @@ public static class DependencyInjection
 
         services.AddSingleton(paths);
         services.AddSingleton<ISystemEnvironment, SystemEnvironment>();
+
+        services.AddSingleton<ISteamRootLocator, SteamRootLocator>();
+        services.AddSingleton<IGameDiscoveryProvider, SteamGameDiscoveryProvider>();
 
         return services;
     }

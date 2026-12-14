@@ -87,6 +87,7 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<MainViewModel>();
         builder.Services.AddTransient<DashboardViewModel>();
         builder.Services.AddTransient<DiagnosticsViewModel>();
+        builder.Services.AddSingleton<GamesViewModel>(); // keeps the last scan while switching pages
         builder.Services.AddSingleton<MainWindow>();
 
         return builder.Build();

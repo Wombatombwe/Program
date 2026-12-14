@@ -13,7 +13,8 @@ public sealed class DashboardViewModel(ISystemEnvironment environment) : PageVie
     public IReadOnlyList<RoadmapItem> Roadmap { get; } =
     [
         new("Каркас приложения, журнал, диагностика", RoadmapStatus.Done),
-        new("Поиск игр Steam и ручное добавление", RoadmapStatus.Planned),
+        new("Поиск игр Steam", RoadmapStatus.Done),
+        new("Ручное добавление игр и сохранение библиотеки", RoadmapStatus.Planned),
         new("Поиск конфигурационных файлов", RoadmapStatus.Planned),
         new("Разбор форматов INI, JSON, XML, CFG, TOML", RoadmapStatus.Planned),
         new("Стандартный и расширенный редакторы с diff", RoadmapStatus.Planned),
