@@ -196,6 +196,18 @@ public sealed class KeyValueFormatTests
     }
 
     [Fact]
+    public void Escaped_separators_stay_in_a_properties_key()
+    {
+        var document = LoadText("a\\:b=c\nx\\=y:z\n", ConfigFormat.Properties);
+
+        Assert.Equal("c", document.Find("", "a\\:b")!.Value);
+        Assert.Equal("z", document.Find("", "x\\=y")!.Value);
+
+        document.SetValue("", "a\\:b", "d");
+        Assert.Equal("a\\:b=d\nx\\=y:z\n", SaveText(document));
+    }
+
+    [Fact]
     public void Adding_to_a_file_without_keys_appends_at_the_end()
     {
         var document = LoadText("# only a comment", ConfigFormat.KeyValueText);

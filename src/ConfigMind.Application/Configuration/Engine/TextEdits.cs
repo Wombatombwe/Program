@@ -2,7 +2,10 @@ using System.Text;
 
 namespace ConfigMind.Application.Configuration.Engine;
 
-/// <summary>A replacement or insertion in the original text. Edits at the same position apply in <see cref="Order"/>.</summary>
+/// <summary>
+/// A replacement or insertion in the original text. At the same position, insertions come before a
+/// replacement, and edits of the same kind apply in <see cref="Order"/>.
+/// </summary>
 public readonly record struct TextEdit(int Position, int Length, string Text, int Order);
 
 public static class TextEdits
@@ -15,7 +18,7 @@ public static class TextEdits
 
         var result = new StringBuilder(text.Length + 64);
         var copied = 0;
-        foreach (var edit in edits.OrderBy(e => e.Position).ThenBy(e => e.Order))
+        foreach (var edit in edits.OrderBy(e => e.Position).ThenBy(e => e.Length > 0).ThenBy(e => e.Order))
         {
             if (edit.Position < copied)
             {

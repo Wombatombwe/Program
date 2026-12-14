@@ -96,7 +96,7 @@ public sealed class KeyValueParser(KeyValueSyntax syntax) : IConfigurationParser
     /// <summary>"key=value" or "key: value": the key runs to the first separator.</summary>
     private Found? ParseSeparatedLine(ReadOnlySpan<char> content, int indent)
     {
-        var separator = content.IndexOfAny(syntax.Separators);
+        var separator = FirstSeparator(content);
         if (separator < 0)
         {
             return null;
@@ -110,6 +110,26 @@ public sealed class KeyValueParser(KeyValueSyntax syntax) : IConfigurationParser
 
         var (valueStart, valueEnd) = TrimRange(content, separator + 1, content.Length);
         return new Found(key.ToString(), valueStart, valueEnd);
+    }
+
+    /// <summary>The first separator; in properties, <c>\:</c> and <c>\=</c> are part of the key, not separators.</summary>
+    private int FirstSeparator(ReadOnlySpan<char> content)
+    {
+        for (var i = 0; i < content.Length; i++)
+        {
+            if (syntax.BackslashContinues && content[i] == '\\')
+            {
+                i++; // skip the escaped character
+                continue;
+            }
+
+            if (syntax.Separators.Contains(content[i], StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>
