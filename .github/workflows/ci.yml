@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build-and-test:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows is the target platform. Ubuntu proves that Domain, Application and Infrastructure
+        # stay platform-neutral (the WPF project builds there with EnableWindowsTargeting but never runs).
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore ConfigMind.sln
+
+      - name: Check formatting
+        if: matrix.os == 'windows-latest'
+        run: dotnet format ConfigMind.sln --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build ConfigMind.sln --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test --solution ConfigMind.sln --configuration Release --no-build
