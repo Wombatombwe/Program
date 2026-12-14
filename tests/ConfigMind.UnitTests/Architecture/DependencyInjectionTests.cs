@@ -26,6 +26,7 @@ public sealed class DependencyInjectionTests
 
         Assert.NotNull(provider.GetRequiredService<IDiagnosticsService>());
         Assert.NotNull(provider.GetRequiredService<IGameDiscoveryService>());
+        Assert.NotNull(provider.GetRequiredService<IGameLibraryService>());
         Assert.Contains(provider.GetServices<IGameDiscoveryProvider>(), p => p.Name == "Steam");
         Assert.Same(provider.GetRequiredService<IErrorJournal>(), provider.GetRequiredService<IErrorJournal>());
     }

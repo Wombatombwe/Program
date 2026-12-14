@@ -1,5 +1,6 @@
 using ConfigMind.Application.Diagnostics;
 using ConfigMind.Application.Games;
+using ConfigMind.Infrastructure.Persistence;
 using ConfigMind.Infrastructure.Steam;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,6 +15,10 @@ public static class DependencyInjection
 
         services.AddSingleton(paths);
         services.AddSingleton<ISystemEnvironment, SystemEnvironment>();
+
+        services.AddSingleton(sp => new SqliteConnectionFactory(sp.GetRequiredService<AppPaths>()));
+        services.AddSingleton<DatabaseMigrator>();
+        services.AddSingleton<IGameRepository, SqliteGameRepository>();
 
         services.AddSingleton<ISteamRootLocator, SteamRootLocator>();
         services.AddSingleton<IGameDiscoveryProvider, SteamGameDiscoveryProvider>();

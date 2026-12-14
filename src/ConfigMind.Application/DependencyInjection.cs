@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddSingleton<IErrorJournal>(sp => new ErrorJournal(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IDiagnosticsService, DiagnosticsService>();
         services.AddSingleton<IGameDiscoveryService, GameDiscoveryService>();
+        services.AddSingleton<IGameLibraryService, GameLibraryService>();
 
         return services;
     }

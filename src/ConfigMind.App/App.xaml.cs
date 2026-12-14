@@ -1,11 +1,13 @@
 using System.Windows;
 using ConfigMind.App.Hosting;
 using ConfigMind.App.Navigation;
+using ConfigMind.App.Services;
 using ConfigMind.App.ViewModels;
 using ConfigMind.App.Views;
 using ConfigMind.Application;
 using ConfigMind.Infrastructure;
 using ConfigMind.Infrastructure.Logging;
+using ConfigMind.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
@@ -31,6 +33,9 @@ public partial class App : System.Windows.Application
         {
             _host = BuildHost(paths);
             _host.Start();
+
+            // Bring ConfigMind's own database to the current schema (backed up first if it already exists).
+            _host.Services.GetRequiredService<DatabaseMigrator>().Migrate();
 
             _exceptionHandler = _host.Services.GetRequiredService<GlobalExceptionHandler>();
             _exceptionHandler.Attach(this);
@@ -83,6 +88,7 @@ public partial class App : System.Windows.Application
 
         builder.Services.AddSingleton<GlobalExceptionHandler>();
         builder.Services.AddSingleton<NavigationService>();
+        builder.Services.AddSingleton<IFolderPicker, FolderPicker>();
 
         builder.Services.AddSingleton<MainViewModel>();
         builder.Services.AddTransient<DashboardViewModel>();
