@@ -13,6 +13,7 @@ public sealed partial class GameDiscoveryService(
     {
         var games = new Dictionary<string, GameInstallation>(StringComparer.Ordinal);
         var issues = new List<DiscoveryIssue>();
+        var completeLocations = new List<string>();
 
         foreach (var provider in _providers)
         {
@@ -36,6 +37,7 @@ public sealed partial class GameDiscoveryService(
             }
 
             issues.AddRange(result.Issues);
+            completeLocations.AddRange(result.CompletelyScannedLocations);
             foreach (var game in result.Games)
             {
                 // First report wins; the same folder reported twice is one installation.
@@ -49,7 +51,7 @@ public sealed partial class GameDiscoveryService(
             .ToArray();
 
         LogDiscoveryFinished(ordered.Length, issues.Count);
-        return new GameDiscoveryResult(ordered, issues);
+        return new GameDiscoveryResult(ordered, issues, completeLocations);
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Game discovery provider {Provider} failed")]

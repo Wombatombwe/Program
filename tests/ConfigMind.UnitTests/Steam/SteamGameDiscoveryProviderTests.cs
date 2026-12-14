@@ -55,6 +55,7 @@ public sealed class SteamGameDiscoveryProviderTests : IDisposable
 
         Assert.Empty(result.Issues);
         Assert.Equal(2, result.Games.Count);
+        Assert.Equal([root, second], result.CompletelyScannedLocations);
 
         var skyrim = Assert.Single(result.Games, g => g.ExternalId == "489830");
         Assert.Equal(GameSource.Steam, skyrim.Source);
@@ -79,6 +80,7 @@ public sealed class SteamGameDiscoveryProviderTests : IDisposable
 
         Assert.Equal(["1091500", "489830"], result.Games.Select(g => g.ExternalId).Order());
         Assert.Equal(3, result.Issues.Count);
+        Assert.Empty(result.CompletelyScannedLocations);
         Assert.All(result.Issues, i => Assert.Equal(DiscoveryIssueSeverity.Warning, i.Severity));
         Assert.Contains(result.Issues, i => i.Path!.EndsWith("appmanifest_400.acf", StringComparison.Ordinal));
         Assert.Contains(result.Issues, i => i.Path!.EndsWith("appmanifest_666.acf", StringComparison.Ordinal));
@@ -134,6 +136,7 @@ public sealed class SteamGameDiscoveryProviderTests : IDisposable
 
         Assert.Single(result.Games);
         Assert.Equal(missing, Assert.Single(result.Issues).Path);
+        Assert.Equal([root], result.CompletelyScannedLocations);
     }
 
     [Fact]

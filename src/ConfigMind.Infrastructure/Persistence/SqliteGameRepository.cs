@@ -7,6 +7,8 @@ namespace ConfigMind.Infrastructure.Persistence;
 
 public sealed class SqliteGameRepository(SqliteConnectionFactory connections) : IGameRepository
 {
+    private const int SqliteConstraintError = 19; // SQLITE_CONSTRAINT
+
     private const string SelectColumns = """
         SELECT Id, Source, ExternalId, Name, InstallPath, LibraryPath, BuildId, LastUpdatedUtc,
                IsFullyInstalled, IsMissing, FirstSeenUtc, LastSeenUtc
@@ -18,7 +20,7 @@ public sealed class SqliteGameRepository(SqliteConnectionFactory connections) : 
         cancellationToken.ThrowIfCancellationRequested();
         using var connection = connections.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = SelectColumns + " ORDER BY Name COLLATE NOCASE, InstallPath;";
+        command.CommandText = SelectColumns + " WHERE IsHidden = 0 ORDER BY Name COLLATE NOCASE, InstallPath;";
         return Task.FromResult<IReadOnlyList<GameLibraryEntry>>(ReadAll(command));
     }
 
@@ -26,16 +28,18 @@ public sealed class SqliteGameRepository(SqliteConnectionFactory connections) : 
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var connection = connections.Open();
-        return Task.FromResult(FindByKey(connection, null, installationKey));
+        var entry = FindByKey(connection, null, installationKey, out var hidden);
+        return Task.FromResult(hidden ? null : entry);
     }
 
     public Task<LibraryMergeCounts> MergeScanAsync(
         IReadOnlyList<GameInstallation> found,
-        GameSource missingSource,
+        IReadOnlySet<string> completelyScannedLibraryKeys,
         DateTimeOffset scannedAt,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(found);
+        ArgumentNullException.ThrowIfNull(completelyScannedLibraryKeys);
         cancellationToken.ThrowIfCancellationRequested();
 
         using var connection = connections.Open();
@@ -50,10 +54,14 @@ public sealed class SqliteGameRepository(SqliteConnectionFactory connections) : 
                 continue; // the same folder twice in one scan
             }
 
-            if (FindByKey(connection, transaction, game.InstallationKey) is { } existing)
+            if (FindByKey(connection, transaction, game.InstallationKey, out var hidden) is { } existing)
             {
+                // Hidden entries are kept up to date but stay hidden and are not counted.
                 Update(connection, transaction, existing.Id, game, scannedAt);
-                updated++;
+                if (!hidden)
+                {
+                    updated++;
+                }
             }
             else
             {
@@ -63,9 +71,9 @@ public sealed class SqliteGameRepository(SqliteConnectionFactory connections) : 
         }
 
         var missing = 0;
-        foreach (var (id, key) in KeysForSource(connection, transaction, missingSource))
+        foreach (var (id, key, libraryPath) in PresentEntriesWithLibrary(connection, transaction))
         {
-            if (!seenKeys.Contains(key))
+            if (!seenKeys.Contains(key) && completelyScannedLibraryKeys.Contains(InstallationPath.ToKey(libraryPath)))
             {
                 missing += MarkMissing(connection, transaction, id);
             }
@@ -75,22 +83,41 @@ public sealed class SqliteGameRepository(SqliteConnectionFactory connections) : 
         return Task.FromResult(new LibraryMergeCounts(added, updated, missing));
     }
 
-    public Task<GameLibraryEntry> AddAsync(GameInstallation installation, DateTimeOffset addedAt, CancellationToken cancellationToken)
+    public Task<GameLibraryEntry?> TryAddAsync(GameInstallation installation, DateTimeOffset addedAt, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(installation);
         cancellationToken.ThrowIfCancellationRequested();
 
         using var connection = connections.Open();
-        using var transaction = connection.BeginTransaction();
-        if (FindByKey(connection, transaction, installation.InstallationKey) is not null)
+
+        // BEGIN IMMEDIATE takes the write lock first, so a concurrent add waits instead of racing;
+        // the UNIQUE constraint on InstallationKey is the final guard.
+        using var transaction = connection.BeginTransaction(deferred: false);
+        if (FindByKey(connection, transaction, installation.InstallationKey, out var hidden) is { } existing)
         {
-            throw new InvalidOperationException("This folder is already in the library.");
+            if (!hidden)
+            {
+                return Task.FromResult<GameLibraryEntry?>(null);
+            }
+
+            // The user removed this folder earlier and now adds it again: show the saved entry.
+            SetHidden(connection, transaction, existing.Id, hidden: false);
+            transaction.Commit();
+            return Task.FromResult<GameLibraryEntry?>(existing);
         }
 
-        Insert(connection, transaction, installation, addedAt);
-        var entry = FindByKey(connection, transaction, installation.InstallationKey)!;
+        try
+        {
+            Insert(connection, transaction, installation, addedAt);
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteConstraintError)
+        {
+            return Task.FromResult<GameLibraryEntry?>(null);
+        }
+
+        var entry = FindByKey(connection, transaction, installation.InstallationKey, out _)!;
         transaction.Commit();
-        return Task.FromResult(entry);
+        return Task.FromResult<GameLibraryEntry?>(entry);
     }
 
     public Task<bool> RemoveAsync(long id, CancellationToken cancellationToken)
@@ -98,31 +125,58 @@ public sealed class SqliteGameRepository(SqliteConnectionFactory connections) : 
         cancellationToken.ThrowIfCancellationRequested();
         using var connection = connections.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM GameInstallations WHERE Id = $id;";
+
+        // Manual entries are deleted. Entries from a launcher are hidden instead, so the next scan
+        // does not bring them back. Game files are never touched either way.
+        command.CommandText = """
+            DELETE FROM GameInstallations WHERE Id = $id AND Source = 'Manual';
+            UPDATE GameInstallations SET IsHidden = 1 WHERE Id = $id AND Source <> 'Manual' AND IsHidden = 0;
+            """;
         command.Parameters.AddWithValue("$id", id);
         return Task.FromResult(command.ExecuteNonQuery() == 1);
     }
 
-    private static GameLibraryEntry? FindByKey(SqliteConnection connection, SqliteTransaction? transaction, string key)
+    private static void SetHidden(SqliteConnection connection, SqliteTransaction transaction, long id, bool hidden)
     {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE GameInstallations SET IsHidden = $hidden WHERE Id = $id;";
+        command.Parameters.AddWithValue("$hidden", hidden ? 1 : 0);
+        command.Parameters.AddWithValue("$id", id);
+        command.ExecuteNonQuery();
+    }
+
+    private static GameLibraryEntry? FindByKey(SqliteConnection connection, SqliteTransaction? transaction, string key, out bool hidden)
+    {
+        hidden = false;
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = SelectColumns + " WHERE InstallationKey = $key;";
         command.Parameters.AddWithValue("$key", key);
-        return ReadAll(command).SingleOrDefault();
+        var entry = ReadAll(command).SingleOrDefault();
+        if (entry is not null)
+        {
+            using var hiddenCommand = connection.CreateCommand();
+            hiddenCommand.Transaction = transaction;
+            hiddenCommand.CommandText = "SELECT IsHidden FROM GameInstallations WHERE Id = $id;";
+            hiddenCommand.Parameters.AddWithValue("$id", entry.Id);
+            hidden = Convert.ToInt64(hiddenCommand.ExecuteScalar(), CultureInfo.InvariantCulture) == 1;
+        }
+
+        return entry;
     }
 
-    private static List<(long Id, string Key)> KeysForSource(SqliteConnection connection, SqliteTransaction transaction, GameSource source)
+    /// <summary>Entries not yet marked missing that belong to a library (manual entries have none).</summary>
+    private static List<(long Id, string Key, string LibraryPath)> PresentEntriesWithLibrary(SqliteConnection connection, SqliteTransaction transaction)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "SELECT Id, InstallationKey FROM GameInstallations WHERE Source = $source AND IsMissing = 0;";
-        command.Parameters.AddWithValue("$source", source.ToString());
+        command.CommandText = "SELECT Id, InstallationKey, LibraryPath FROM GameInstallations WHERE IsMissing = 0 AND IsHidden = 0 AND LibraryPath IS NOT NULL;";
         using var reader = command.ExecuteReader();
-        var result = new List<(long, string)>();
+        var result = new List<(long, string, string)>();
         while (reader.Read())
         {
-            result.Add((reader.GetInt64(0), reader.GetString(1)));
+            result.Add((reader.GetInt64(0), reader.GetString(1), reader.GetString(2)));
         }
 
         return result;
