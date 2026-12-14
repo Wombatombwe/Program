@@ -17,12 +17,12 @@ ConfigMind.Domain (net10.0)        ConfigMind.Infrastructure (net10.0)
 ## Rules
 
 - Domain references only the base class library.
-- Application references Domain and `Microsoft.Extensions.DependencyInjection.Abstractions` only.
+- Application references Domain and `Microsoft.Extensions.*.Abstractions` only.
 - Infrastructure implements Application ports. No UI references.
 - The App project talks to Application services. Only the composition root touches Infrastructure.
 - These rules are checked by `LayerDependencyTests`.
 
-## What exists today (stages 0–1)
+## What exists today (stages 0–2)
 
 | Area | Implementation |
 | --- | --- |
@@ -33,3 +33,6 @@ ConfigMind.Domain (net10.0)        ConfigMind.Infrastructure (net10.0)
 | Diagnostics | `DiagnosticsService` → diagnostics page (version, runtime, OS, paths, recent errors) |
 | Navigation | `MainViewModel` + `NavigationService` (page ViewModels from DI, DataTemplates map them to views) |
 | Least privilege | `app.manifest` requests `asInvoker`; per-monitor DPI v2 and long paths enabled |
+| Game discovery | `GameDiscoveryService` runs every `IGameDiscoveryProvider`, isolates provider failures, merges duplicates by install folder |
+| Steam | `SteamRootLocator` (registry + default folders), `KeyValueParser` (text VDF), `SteamLibraryFolders`, `SteamAppManifest`, `SteamGameDiscoveryProvider` (read-only, size limits, broken files become warnings) |
+| Games page | Scans on first open, can be re-run or cancelled, shows warnings with file paths |

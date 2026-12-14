@@ -1,7 +1,10 @@
 using ConfigMind.Application;
 using ConfigMind.Application.Diagnostics;
+using ConfigMind.Application.Games;
 using ConfigMind.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ConfigMind.UnitTests.Architecture;
 
@@ -11,6 +14,7 @@ public sealed class DependencyInjectionTests
     public void Application_and_infrastructure_registrations_resolve()
     {
         var services = new ServiceCollection()
+            .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>)) // the app host provides real logging
             .AddApplication()
             .AddInfrastructure(new AppPaths(Path.Combine(Path.GetTempPath(), "ConfigMindTests", "di")));
 
@@ -21,6 +25,8 @@ public sealed class DependencyInjectionTests
         });
 
         Assert.NotNull(provider.GetRequiredService<IDiagnosticsService>());
+        Assert.NotNull(provider.GetRequiredService<IGameDiscoveryService>());
+        Assert.Contains(provider.GetServices<IGameDiscoveryProvider>(), p => p.Name == "Steam");
         Assert.Same(provider.GetRequiredService<IErrorJournal>(), provider.GetRequiredService<IErrorJournal>());
     }
 }

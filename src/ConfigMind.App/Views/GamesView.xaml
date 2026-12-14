@@ -1,0 +1,76 @@
+<UserControl x:Class="ConfigMind.App.Views.GamesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:ConfigMind.App.ViewModels"
+             xmlns:conv="clr-namespace:ConfigMind.App.Converters"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:GamesViewModel}">
+    <UserControl.Resources>
+        <conv:ZeroToVisibleConverter x:Key="ZeroToVisible" />
+        <conv:NonZeroToVisibleConverter x:Key="NonZeroToVisible" />
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <Button Content="Искать заново" Command="{Binding ScanCommand}" />
+            <Button Content="Отменить" Command="{Binding ScanCancelCommand}"
+                    Visibility="{Binding ScanCommand.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+        </StackPanel>
+        <TextBlock Text="{Binding StatusText}" Style="{StaticResource SecondaryText}" Margin="0,0,0,12" />
+
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Steam" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="Игры не найдены." Style="{StaticResource SecondaryText}"
+                           Visibility="{Binding Games.Count, Converter={StaticResource ZeroToVisible}}" />
+                <ItemsControl ItemsSource="{Binding Games}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
+                                    <TextBox Text="{Binding InstallPath, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                                             Background="Transparent" Foreground="{StaticResource SecondaryTextBrush}" Padding="0" />
+                                </StackPanel>
+                                <TextBlock x:Name="State" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center"
+                                           Text="Установлена" Foreground="{StaticResource SuccessBrush}" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsFullyInstalled}" Value="False">
+                                    <Setter TargetName="State" Property="Text" Value="Установка не завершена" />
+                                    <Setter TargetName="State" Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}"
+                Visibility="{Binding Issues.Count, Converter={StaticResource NonZeroToVisible}}">
+            <StackPanel>
+                <TextBlock Text="Предупреждения" Style="{StaticResource SectionTitle}" />
+                <ItemsControl ItemsSource="{Binding Issues}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,4">
+                                <TextBlock Text="{Binding Message}" />
+                                <TextBlock Text="{Binding Path}" Style="{StaticResource SecondaryText}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

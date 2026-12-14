@@ -1,4 +1,5 @@
 using ConfigMind.Application.Diagnostics;
+using ConfigMind.Application.Games;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -13,6 +14,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IErrorJournal>(sp => new ErrorJournal(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IDiagnosticsService, DiagnosticsService>();
+        services.AddSingleton<IGameDiscoveryService, GameDiscoveryService>();
 
         return services;
     }

@@ -4,8 +4,8 @@ ConfigMind is a Windows desktop application that discovers, explains and safely 
 It finds standard and hidden configs (including mod settings), shows known and unknown parameters, explains them
 with clear confidence levels, and applies changes only through preview, backup and explicit user confirmation.
 
-> Status: **early skeleton** (Master Plan stages 0–1). The app starts, shows a dashboard and a diagnostics panel.
-> Game discovery, config editing and AI features are not implemented yet.
+> Status: **early development** (Master Plan stages 0–2). The app starts, finds installed Steam games and shows
+> a diagnostics panel. Saving the game library, manual game entries, config editing and AI are not implemented yet.
 
 ## Requirements
 

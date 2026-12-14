@@ -14,8 +14,9 @@ public sealed partial class MainViewModel : ObservableObject
 
         NavigationItems =
         [
-            new NavigationItem("Обзор", "", typeof(DashboardViewModel)),
-            new NavigationItem("Диагностика", "", typeof(DiagnosticsViewModel)),
+            new NavigationItem("Обзор", "\uE80F", typeof(DashboardViewModel)),
+            new NavigationItem("Игры", "\uE7FC", typeof(GamesViewModel)),
+            new NavigationItem("Диагностика", "\uE90F", typeof(DiagnosticsViewModel)),
         ];
 
         SelectedItem = NavigationItems[0];
