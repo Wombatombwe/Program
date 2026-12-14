@@ -10,7 +10,31 @@ public sealed class FileTreeScannerTests : IDisposable
     private readonly FileTreeScanner _scanner = new();
 
     private List<ScannedFile> Scan(string root, int depth, FileTreeScanStatistics stats, FileTreeScanLimits? limits = null) =>
-        [.. _scanner.Enumerate(new ScanLocation(root, ScanLocationKind.GameDirectory, depth, "test"), limits ?? new(), stats, TestContext.Current.CancellationToken)];
+        [.. _scanner.Enumerate(new ScanLocation(root, ScanLocationKind.GameDirectory, depth, "test"), limits ?? new(), stats, new ScanVisitLog(), TestContext.Current.CancellationToken)];
+
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void Counts_folders_it_cannot_open()
+    {
+        // Permissions cannot deny root, and Windows has no Unix file modes.
+        Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.UserName == "root", "Needs a non-root Unix user to deny access.");
+
+        var root = _temp.CreateDirectory("game");
+        var locked = _temp.CreateDirectory("game", "locked");
+        _temp.WriteFile("a", "game", "locked", "hidden.ini");
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        try
+        {
+            var stats = new FileTreeScanStatistics();
+            Scan(root, depth: 3, stats);
+
+            Assert.Equal(1, stats.InaccessibleDirectories);
+        }
+        finally
+        {
+            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
 
     [Fact]
     public void Respects_the_depth_limit()
@@ -97,7 +121,7 @@ public sealed class FileTreeScannerTests : IDisposable
         cts.Cancel();
 
         Assert.Throws<OperationCanceledException>(() =>
-            _scanner.Enumerate(new ScanLocation(root, ScanLocationKind.GameDirectory, 5, "test"), new(), new(), cts.Token).ToList());
+            _scanner.Enumerate(new ScanLocation(root, ScanLocationKind.GameDirectory, 5, "test"), new(), new(), new ScanVisitLog(), cts.Token).ToList());
     }
 
     [Fact]

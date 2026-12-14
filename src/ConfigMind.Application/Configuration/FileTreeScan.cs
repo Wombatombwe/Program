@@ -22,6 +22,15 @@ public sealed record FileTreeScanLimits
     public int MaxCandidates { get; init; } = 2_000;
 
     public int SniffBytes { get; init; } = 4 * 1024;
+
+    /// <summary>Every limit must be positive: a zero limit would silently return partial results.</summary>
+    public void Validate()
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxEntriesVisited);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxFileSizeBytes);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxCandidates);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SniffBytes);
+    }
 }
 
 /// <summary>Counters for one discovery run. Thread-confined: written by the scanning thread only.</summary>
@@ -48,6 +57,28 @@ public sealed class FileTreeScanStatistics
     public string? LimitReached { get; set; }
 }
 
+/// <summary>
+/// Folders already walked in one discovery run, with how many levels below each were still allowed,
+/// so overlapping locations ("Documents" and "Documents\My Games\Game") do not walk the same folders twice.
+/// </summary>
+public sealed class ScanVisitLog
+{
+    private readonly Dictionary<string, int> _remainingDepth = new(StringComparer.Ordinal);
+
+    /// <summary>False when the folder was already walked with at least as many levels left below it.</summary>
+    public bool TryVisit(string directoryPath, int remainingDepth)
+    {
+        var key = Domain.Games.InstallationPath.ToKey(directoryPath);
+        if (_remainingDepth.TryGetValue(key, out var earlier) && earlier >= remainingDepth)
+        {
+            return false;
+        }
+
+        _remainingDepth[key] = remainingDepth;
+        return true;
+    }
+}
+
 /// <summary>Walks one scan location within limits. Implemented in Infrastructure.</summary>
 public interface IFileTreeScanner
 {
@@ -55,6 +86,7 @@ public interface IFileTreeScanner
         ScanLocation location,
         FileTreeScanLimits limits,
         FileTreeScanStatistics statistics,
+        ScanVisitLog visited,
         CancellationToken cancellationToken);
 }
 

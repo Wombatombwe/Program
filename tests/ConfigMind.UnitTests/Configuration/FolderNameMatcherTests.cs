@@ -25,6 +25,8 @@ public sealed class FolderNameMatcherTests
     [InlineData("Dark Souls III", "DARK SOULS III", "DarkSoulsIII", true)]
     [InlineData("Final Fantasy XIV", "FINAL FANTASY XIV", "Final Fantasy", false)]
     [InlineData("Final Fantasy XV", "FINAL FANTASY XV", "Final Fantasy", false)]
+    [InlineData("Monster Hunter Rise", "MonsterHunterRise", "Hunter", false)]
+    [InlineData("Monster Hunter Rise", "MonsterHunterRise", "Monster Hunter", true)]
     [InlineData("Final Fantasy XVI", "FINAL FANTASY XVI", "FINAL FANTASY XVI", true)]
     public void Matches_folders_by_normalised_name(string gameName, string installFolder, string folder, bool expected) =>
         Assert.Equal(expected, FolderNameMatcher.Matches(folder, Tokens(gameName, installFolder)));

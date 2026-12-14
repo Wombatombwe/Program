@@ -134,6 +134,78 @@ public sealed class ConfigurationDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public async Task Zero_limits_are_rejected()
+    {
+        var options = new ConfigScanOptions { Limits = new FileTreeScanLimits { MaxCandidates = 0 } };
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreateService().DiscoverAsync(Skyrim(), options, null, Ct));
+    }
+
+    [Fact]
+    public async Task Overlapping_locations_walk_each_folder_once()
+    {
+        var game = Skyrim();
+        var common = Path.GetDirectoryName(game.InstallPath)!;
+
+        var alone = await CreateService().DiscoverAsync(game, new ConfigScanOptions(), null, Ct);
+        var overlapping = await CreateService().DiscoverAsync(game, new ConfigScanOptions { AdditionalRoots = [common] }, null, Ct);
+
+        // "common" adds one entry of its own (the game folder); the game folder is not walked again.
+        Assert.Equal(alone.Statistics.EntriesVisited + 1, overlapping.Statistics.EntriesVisited);
+        Assert.Equal(alone.Files.Select(f => f.Path).Order(), overlapping.Files.Select(f => f.Path).Order());
+    }
+
+    [Fact]
+    public void A_folder_fully_inside_a_deeper_location_is_not_planned_twice()
+    {
+        var outer = new ScanLocation(Path.Combine(_temp.Path, "a"), ScanLocationKind.Custom, 6, "outer");
+        var inner = new ScanLocation(Path.Combine(_temp.Path, "a", "b"), ScanLocationKind.Custom, 3, "inner");
+        var deepInner = new ScanLocation(Path.Combine(_temp.Path, "a", "b"), ScanLocationKind.Custom, 6, "deep");
+
+        Assert.True(ConfigurationDiscoveryService.Covers(outer, inner));
+        Assert.False(ConfigurationDiscoveryService.Covers(outer, deepInner));
+        Assert.False(ConfigurationDiscoveryService.Covers(inner, outer));
+    }
+
+    [Fact]
+    public async Task Progress_is_reported_even_when_files_are_far_apart()
+    {
+        var reports = new List<ConfigScanProgress>();
+        var service = new ConfigurationDiscoveryService(
+            new ConfigScanLocationProvider(_folders),
+            new SparseScanner(),
+            new FileHeadReader(),
+            NullLogger<ConfigurationDiscoveryService>.Instance);
+
+        await service.DiscoverAsync(Skyrim(), new ConfigScanOptions(), new SyncProgress(reports), Ct);
+
+        // 100 files, 7 entries apart: never an exact multiple of 250 at a file.
+        Assert.True(reports.Count(r => r.CurrentLocation.Length > 0) >= 2);
+    }
+
+    private sealed class SyncProgress(List<ConfigScanProgress> reports) : IProgress<ConfigScanProgress>
+    {
+        public void Report(ConfigScanProgress value) => reports.Add(value);
+    }
+
+    private sealed class SparseScanner : IFileTreeScanner
+    {
+        public IEnumerable<ScannedFile> Enumerate(ScanLocation location, FileTreeScanLimits limits, FileTreeScanStatistics statistics, ScanVisitLog visited, CancellationToken cancellationToken)
+        {
+            if (location.Kind != ScanLocationKind.GameDirectory)
+            {
+                yield break;
+            }
+
+            for (var i = 0; i < 100; i++)
+            {
+                statistics.EntriesVisited += 7;
+                yield return new ScannedFile(Path.Combine(location.Root, $"bin{i}.exe"), 10, DateTimeOffset.UnixEpoch, location);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Scanning_changes_no_file()
     {
         var game = Skyrim();

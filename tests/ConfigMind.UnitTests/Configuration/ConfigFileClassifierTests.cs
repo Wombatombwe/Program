@@ -136,6 +136,13 @@ public sealed class ConfigFileClassifierTests
     }
 
     [Fact]
+    public void Short_prose_lines_are_not_key_value_pairs()
+    {
+        Assert.False(ConfigFileClassifier.LooksLikeKeyValue("Thanks everyone\nSee you\nHave fun\nGood luck\n"));
+        Assert.True(ConfigFileClassifier.LooksLikeKeyValue("cl_showfps 1\nbind w +forward\nsensitivity 2.5\nname \"Player\"\nhud_style default\n"));
+    }
+
+    [Fact]
     public void Settings_with_carriage_return_line_endings_are_recognised()
     {
         Assert.True(ConfigFileClassifier.LooksLikeKeyValue("a=1\rb=2\rc=3\r"));

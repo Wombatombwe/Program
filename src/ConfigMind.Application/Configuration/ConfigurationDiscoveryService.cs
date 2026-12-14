@@ -34,10 +34,28 @@ public sealed partial class ConfigurationDiscoveryService(
         }
 
         // The same folder twice is scanned once (first reason wins).
-        return planned
+        var distinct = planned
             .GroupBy(l => InstallationPath.ToKey(l.Root), StringComparer.Ordinal)
             .Select(g => g.First())
             .ToArray();
+
+        // A folder already covered, to its full depth, by another planned folder is not listed twice.
+        // Partial overlaps are handled during the walk by ScanVisitLog.
+        return distinct.Where(inner => !distinct.Any(outer => !ReferenceEquals(outer, inner) && Covers(outer, inner))).ToArray();
+    }
+
+    /// <summary>True when walking <paramref name="outer"/> already visits everything <paramref name="inner"/> would.</summary>
+    internal static bool Covers(ScanLocation outer, ScanLocation inner)
+    {
+        var outerKey = InstallationPath.ToKey(outer.Root).TrimEnd('/') + "/";
+        var innerKey = InstallationPath.ToKey(inner.Root).TrimEnd('/') + "/";
+        if (!innerKey.StartsWith(outerKey, StringComparison.Ordinal) || innerKey.Length == outerKey.Length)
+        {
+            return false;
+        }
+
+        var levelsBelow = innerKey[outerKey.Length..].Count(c => c == '/');
+        return levelsBelow + inner.MaxDepth <= outer.MaxDepth;
     }
 
     public Task<ConfigScanResult> DiscoverAsync(
@@ -48,6 +66,7 @@ public sealed partial class ConfigurationDiscoveryService(
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(options);
+        options.Limits.Validate();
 
         return Task.Run(() => Discover(game, options, progress, cancellationToken), cancellationToken);
     }
@@ -58,15 +77,20 @@ public sealed partial class ConfigurationDiscoveryService(
         var limits = options.Limits;
         var statistics = new FileTreeScanStatistics();
         var found = new Dictionary<string, DiscoveredConfigFile>(StringComparer.Ordinal);
+        var lastReported = 0;
+        var visited = new ScanVisitLog();
 
         foreach (var location in locations)
         {
-            foreach (var file in scanner.Enumerate(location, limits, statistics, cancellationToken))
+            foreach (var file in scanner.Enumerate(location, limits, statistics, visited, cancellationToken))
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (statistics.EntriesVisited % ProgressEvery == 0)
+                // Files are yielded far apart in folders full of subfolders: report whenever
+                // enough entries have passed, not on exact multiples.
+                if (statistics.EntriesVisited - lastReported >= ProgressEvery)
                 {
+                    lastReported = statistics.EntriesVisited;
                     progress?.Report(new ConfigScanProgress(location.Root, statistics.EntriesVisited, found.Count));
                 }
 

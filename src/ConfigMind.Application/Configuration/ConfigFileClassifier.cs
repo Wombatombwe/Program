@@ -279,14 +279,39 @@ public static class ConfigFileClassifier
         return pairs >= 2 && pairs * 10 >= meaningful * 7;
     }
 
-    /// <summary>"sensitivity 2.5" or "bind w +forward": an identifier followed by one or two values.</summary>
+    /// <summary>
+    /// "sensitivity 2.5", "cl_showfps 1" or "bind w +forward": an identifier followed by one or two values.
+    /// Short prose ("Thanks everyone") is not a pair: either the key must look like code or the value like a value.
+    /// </summary>
     private static bool IsSpaceSeparatedPair(string line)
     {
         var tokens = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        return tokens.Length is 2 or 3
-            && line.Length < 256
-            && tokens[0].All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or '-' or '+');
+        if (tokens.Length is not (2 or 3) || line.Length >= 256
+            || !tokens[0].All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or '-' or '+'))
+        {
+            return false;
+        }
+
+        return LooksLikeCodeKey(tokens[0]) || LooksLikeValue(tokens[^1]);
     }
+
+    private static readonly HashSet<string> ConsoleCommands = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bind", "alias", "set", "seta", "sets", "exec", "unbind",
+    };
+
+    /// <summary>cl_showfps, r.ScreenPercentage, bFullScreen, fps_max, iSize2: not an ordinary word.</summary>
+    private static bool LooksLikeCodeKey(string key) =>
+        ConsoleCommands.Contains(key)
+        || key.Any(c => c is '_' or '.' || char.IsDigit(c))
+        || key.Skip(1).Any(char.IsUpper);
+
+    /// <summary>A number, boolean, quoted string or +command.</summary>
+    private static bool LooksLikeValue(string value) =>
+        double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)
+        || value is "true" or "false" or "on" or "off" or "yes" or "no"
+        || (value.Length >= 2 && value[0] == '"' && value[^1] == '"')
+        || value.StartsWith('+') || value.StartsWith('-');
 
     private static IEnumerable<string> Lines(string text) =>
         text.Split(['\r', '\n']).Select(l => l.Trim()).Where(l => l.Length > 0);

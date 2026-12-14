@@ -17,6 +17,7 @@ public sealed partial class ConfigFilesViewModel(
     IFolderPicker folderPicker) : PageViewModel
 {
     private IReadOnlyList<DiscoveredConfigFile> _allFiles = [];
+    private bool _reloadingGames;
 
     public override string Title => "Конфиги";
 
@@ -49,19 +50,34 @@ public sealed partial class ConfigFilesViewModel(
         var selectedId = SelectedGame?.Id;
         var entries = await library.GetLibraryAsync(CancellationToken.None);
 
-        Games.Clear();
-        foreach (var entry in entries)
+        // Clearing the list makes the bound ComboBox push a null selection; that must not wipe the results
+        // of the game that is about to be selected again.
+        _reloadingGames = true;
+        try
         {
-            Games.Add(entry);
+            Games.Clear();
+            foreach (var entry in entries)
+            {
+                Games.Add(entry);
+            }
+
+            SelectedGame = Games.FirstOrDefault(g => g.Id == selectedId) ?? Games.FirstOrDefault();
+        }
+        finally
+        {
+            _reloadingGames = false;
         }
 
-        SelectedGame = Games.FirstOrDefault(g => g.Id == selectedId) ?? Games.FirstOrDefault();
+        if (SelectedGame?.Id != selectedId)
+        {
+            ClearResults("Выберите игру и нажмите «Найти конфиги».");
+        }
     }
 
     partial void OnSelectedGameChanged(GameLibraryEntry? oldValue, GameLibraryEntry? newValue)
     {
         // Reloading the library creates new entry objects for the same games: keep the results then.
-        if (oldValue is not null && newValue is not null && oldValue.Id == newValue.Id)
+        if (_reloadingGames || (oldValue is not null && newValue is not null && oldValue.Id == newValue.Id))
         {
             return;
         }

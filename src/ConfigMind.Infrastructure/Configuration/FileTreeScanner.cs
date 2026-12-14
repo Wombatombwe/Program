@@ -26,7 +26,8 @@ public sealed class FileTreeScanner : IFileTreeScanner
     private static readonly EnumerationOptions OneLevel = new()
     {
         RecurseSubdirectories = false,
-        IgnoreInaccessible = true,
+        // Access errors must surface so they are counted in the statistics, not swallowed.
+        IgnoreInaccessible = false,
         AttributesToSkip = 0,
         ReturnSpecialDirectories = false,
     };
@@ -35,11 +36,13 @@ public sealed class FileTreeScanner : IFileTreeScanner
         ScanLocation location,
         FileTreeScanLimits limits,
         FileTreeScanStatistics statistics,
+        ScanVisitLog visited,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(location);
         ArgumentNullException.ThrowIfNull(limits);
         ArgumentNullException.ThrowIfNull(statistics);
+        ArgumentNullException.ThrowIfNull(visited);
 
         var root = new DirectoryInfo(location.Root);
         if (!root.Exists)
@@ -55,6 +58,11 @@ public sealed class FileTreeScanner : IFileTreeScanner
         {
             cancellationToken.ThrowIfCancellationRequested();
             var (directory, depth) = pending.Dequeue();
+            if (!visited.TryVisit(directory.FullName, location.MaxDepth - depth))
+            {
+                continue; // another location of this run already walked it at least as deep
+            }
+
             statistics.DirectoriesVisited++;
 
             // Entries are streamed, not collected, so one huge folder cannot exhaust memory
