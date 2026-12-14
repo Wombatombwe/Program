@@ -20,7 +20,7 @@ public sealed class KeyValueValidator(KeyValueSyntax syntax) : IConfigurationVal
         var newKeySeparator = syntax.SeparatorForNewKeys(document);
         foreach (var entry in document.Global.Entries.Where(e => e.IsModified))
         {
-            if (entry.IsNew && !IsValidKey(entry.Key))
+            if (entry.IsNew && !IsValidKey(entry.Key, newKeySeparator))
             {
                 problems.Add(ConfigurationDiagnostic.Critical(0, 0,
                     $"Ключ «{entry.Key}» не подходит для формата {syntax.DisplayName}: он не должен быть пустым, начинаться с комментария, содержать разделитель, пробелы по краям или перенос строки."));
@@ -58,10 +58,16 @@ public sealed class KeyValueValidator(KeyValueSyntax syntax) : IConfigurationVal
         return problems;
     }
 
-    private bool IsValidKey(string key)
+    private bool ReadsBackAs(string key, string separator)
+    {
+        var parsed = new KeyValueParser(syntax).Parse(key + separator + "x");
+        return parsed.Diagnostics.Count == 0 && parsed.Sections is [{ Entries: [var entry] }]
+            && string.Equals(entry.Key, key, StringComparison.Ordinal) && entry.Value == "x";
+    }
+
+    private bool IsValidKey(string key, string separator)
     {
         if (key.Length == 0 || key != key.Trim() || key.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0
-            || key.AsSpan().IndexOfAny(syntax.Separators) >= 0
             || syntax.CommentPrefixes.Any(p => key.StartsWith(p, StringComparison.Ordinal)))
         {
             return false;
@@ -69,7 +75,14 @@ public sealed class KeyValueValidator(KeyValueSyntax syntax) : IConfigurationVal
 
         if (syntax.WhitespaceEndsKey)
         {
-            return !key.Any(char.IsWhiteSpace);
+            // Properties keys may hold escaped separators and spaces ("a\:b", "key\ name"):
+            // accept the key exactly when the parser reads the written line back as the same key.
+            return ReadsBackAs(key, separator);
+        }
+
+        if (key.AsSpan().IndexOfAny(syntax.Separators) >= 0)
+        {
+            return false;
         }
 
         if (!syntax.WhitespaceSeparates)

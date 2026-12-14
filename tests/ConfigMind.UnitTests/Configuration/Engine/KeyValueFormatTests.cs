@@ -237,6 +237,33 @@ public sealed class KeyValueFormatTests
     }
 
     [Fact]
+    public void Escaped_separators_and_spaces_can_start_a_new_properties_key()
+    {
+        var document = LoadText("a=1\n", ConfigFormat.Properties);
+
+        document.SetValue("", "x\\:y", "2");
+        document.SetValue("", "key\\ with\\ spaces", "3");
+        Assert.Equal("a=1\nx\\:y=2\nkey\\ with\\ spaces=3\n", SaveText(document));
+
+        var raw = LoadText("a=1\n", ConfigFormat.Properties);
+        raw.SetValue("", "x:y", "2");
+        Assert.False(Engine.Save(raw).CanWrite);
+
+        var trailing = LoadText("a=1\n", ConfigFormat.Properties);
+        trailing.SetValue("", "ends\\", "2");
+        Assert.False(Engine.Save(trailing).CanWrite);
+    }
+
+    [Fact]
+    public void A_continuation_backslash_followed_by_spaces_is_still_reported()
+    {
+        var document = LoadText("key=value\\   \nnext=1\n", ConfigFormat.Properties);
+
+        Assert.Contains(document.Diagnostics, d => d.IsCritical && d.Line == 1);
+        Assert.False(Engine.Save(document).CanWrite);
+    }
+
+    [Fact]
     public void Adding_to_a_file_without_keys_appends_at_the_end()
     {
         var document = LoadText("# only a comment", ConfigFormat.KeyValueText);

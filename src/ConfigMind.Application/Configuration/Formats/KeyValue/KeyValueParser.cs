@@ -84,6 +84,8 @@ public sealed class KeyValueParser(KeyValueSyntax syntax) : IConfigurationParser
 
     private static bool EndsWithOddBackslashes(ReadOnlySpan<char> content)
     {
+        // Trailing blanks after the backslash do not hide it: the value is trimmed, so it would still end in "\".
+        content = content.TrimEnd();
         var count = 0;
         for (var i = content.Length - 1; i >= 0 && content[i] == '\\'; i--)
         {
