@@ -1,0 +1,19 @@
+using ConfigMind.Application.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace ConfigMind.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IErrorJournal>(sp => new ErrorJournal(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IDiagnosticsService, DiagnosticsService>();
+
+        return services;
+    }
+}

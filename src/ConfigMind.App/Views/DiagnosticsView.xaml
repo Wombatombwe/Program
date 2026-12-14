@@ -1,0 +1,90 @@
+<UserControl x:Class="ConfigMind.App.Views.DiagnosticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:ConfigMind.App.ViewModels"
+             xmlns:conv="clr-namespace:ConfigMind.App.Converters"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:DiagnosticsViewModel}">
+    <StackPanel>
+        <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <Button Content="Обновить" Command="{Binding RefreshCommand}" />
+            <Button Content="Проверить обработку ошибок" Command="{Binding RaiseTestErrorCommand}"
+                    ToolTip="Вызывает тестовую ошибку, чтобы проверить, что приложение её перехватывает и записывает в журнал." />
+        </StackPanel>
+
+        <Border Style="{StaticResource Card}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="200" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.Resources>
+                    <Style TargetType="TextBox">
+                        <Setter Property="IsReadOnly" Value="True" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+                        <Setter Property="TextWrapping" Value="Wrap" />
+                        <Setter Property="Margin" Value="0,3" />
+                    </Style>
+                </Grid.Resources>
+
+                <TextBlock Grid.Row="0" Text="Версия приложения" Style="{StaticResource SecondaryText}" Margin="0,4" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Snapshot.ApplicationVersion, Mode=OneWay}" />
+                <TextBlock Grid.Row="1" Text="Среда выполнения" Style="{StaticResource SecondaryText}" Margin="0,4" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Snapshot.RuntimeDescription, Mode=OneWay}" />
+                <TextBlock Grid.Row="2" Text="Операционная система" Style="{StaticResource SecondaryText}" Margin="0,4" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Snapshot.OperatingSystemDescription, Mode=OneWay}" />
+                <TextBlock Grid.Row="3" Text="Архитектура процесса" Style="{StaticResource SecondaryText}" Margin="0,4" />
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Snapshot.ProcessArchitecture, Mode=OneWay}" />
+                <TextBlock Grid.Row="4" Text="Папка данных" Style="{StaticResource SecondaryText}" Margin="0,4" />
+                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Snapshot.DataDirectory, Mode=OneWay}" />
+                <TextBlock Grid.Row="5" Text="Папка журналов" Style="{StaticResource SecondaryText}" Margin="0,4" />
+                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Snapshot.LogDirectory, Mode=OneWay}" />
+            </Grid>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Последние ошибки" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="Ошибок не было." Style="{StaticResource SecondaryText}">
+                    <TextBlock.Visibility>
+                        <Binding Path="RecentErrors.Count">
+                            <Binding.Converter>
+                                <conv:ZeroToVisibleConverter />
+                            </Binding.Converter>
+                        </Binding>
+                    </TextBlock.Visibility>
+                </TextBlock>
+                <ItemsControl ItemsSource="{Binding RecentErrors}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,6">
+                                <TextBlock>
+                                    <Run Text="{Binding Timestamp, Mode=OneWay, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Foreground="{StaticResource SecondaryTextBrush}" />
+                                    <Run Text=" · " Foreground="{StaticResource SecondaryTextBrush}" />
+                                    <Run Text="{Binding Source, Mode=OneWay}" Foreground="{StaticResource SecondaryTextBrush}" />
+                                    <Run Text=" · " Foreground="{StaticResource SecondaryTextBrush}" />
+                                    <Run Text="{Binding ExceptionType, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Text="{Binding Message}" Style="{StaticResource SecondaryText}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain: entities, rules and value objects. No references to WPF, SQLite, AI SDKs or adapters. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ConfigMind.Domain</RootNamespace>
+  </PropertyGroup>
+
+</Project>

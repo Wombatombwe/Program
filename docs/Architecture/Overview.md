@@ -1,0 +1,35 @@
+# Architecture overview
+
+Style: **modular monolith** with a plugin/adapter system added later (Master Plan §5).
+
+```
+ConfigMind.App (WPF, net10.0-windows)
+  ├─ Views + ViewModels (CommunityToolkit.Mvvm)
+  └─ App.xaml.cs — composition root (Generic Host, DI, Serilog)
+        │ uses
+        ▼
+ConfigMind.Application (net10.0) ── ports: ISystemEnvironment, …
+        │ uses                            ▲ implemented by
+        ▼                                 │
+ConfigMind.Domain (net10.0)        ConfigMind.Infrastructure (net10.0)
+```
+
+## Rules
+
+- Domain references only the base class library.
+- Application references Domain and `Microsoft.Extensions.DependencyInjection.Abstractions` only.
+- Infrastructure implements Application ports. No UI references.
+- The App project talks to Application services. Only the composition root touches Infrastructure.
+- These rules are checked by `LayerDependencyTests`.
+
+## What exists today (stages 0–1)
+
+| Area | Implementation |
+| --- | --- |
+| Hosting and DI | `Host.CreateApplicationBuilder` in `App.xaml.cs` |
+| Logging | Serilog, rolling daily files in `%LOCALAPPDATA%\ConfigMind\logs`, 14 files kept, 10 MB per file |
+| Global errors | `GlobalExceptionHandler`: UI-thread errors are logged, recorded and the app keeps running; AppDomain and unobserved task errors are logged and recorded |
+| Error journal | `ErrorJournal`: thread-safe, in-memory, last 50 errors, type and message only |
+| Diagnostics | `DiagnosticsService` → diagnostics page (version, runtime, OS, paths, recent errors) |
+| Navigation | `MainViewModel` + `NavigationService` (page ViewModels from DI, DataTemplates map them to views) |
+| Least privilege | `app.manifest` requests `asInvoker`; per-monitor DPI v2 and long paths enabled |
