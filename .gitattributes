@@ -1,0 +1,2 @@
+# Byte-exact test fixtures: encodings, byte-order marks and line endings are what the tests check.
+tests/ConfigMind.UnitTests/Fixtures/Ini/** binary
