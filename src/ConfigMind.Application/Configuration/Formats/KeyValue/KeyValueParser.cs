@@ -37,6 +37,15 @@ public sealed class KeyValueParser(KeyValueSyntax syntax) : IConfigurationParser
                 continue;
             }
 
+            if (syntax.BackslashContinues && EndsWithOddBackslashes(content.TrimEnd()))
+            {
+                // "key=value\   " is not a continuation: the backslash escapes a space, so the value ends in
+                // significant blanks. Values are read trimmed and could not keep them, so the file is view-only.
+                diagnostics.Add(ConfigurationDiagnostic.Critical(line.Number, content.TrimEnd().Length,
+                    "Значение заканчивается экранированным пробелом (\\ и пробелы в конце строки): такие файлы пока только просматриваются."));
+                continue;
+            }
+
             var parsed = syntax.WhitespaceSeparates ? ParseCommandLine(content, indent) : ParseSeparatedLine(content, indent);
             if (parsed is not { } found)
             {
@@ -84,8 +93,6 @@ public sealed class KeyValueParser(KeyValueSyntax syntax) : IConfigurationParser
 
     private static bool EndsWithOddBackslashes(ReadOnlySpan<char> content)
     {
-        // Trailing blanks after the backslash do not hide it: the value is trimmed, so it would still end in "\".
-        content = content.TrimEnd();
         var count = 0;
         for (var i = content.Length - 1; i >= 0 && content[i] == '\\'; i--)
         {

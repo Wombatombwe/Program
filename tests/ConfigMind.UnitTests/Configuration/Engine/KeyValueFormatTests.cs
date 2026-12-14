@@ -118,6 +118,8 @@ public sealed class KeyValueFormatTests
     [InlineData("key=x")]
     [InlineData("// comment")]
     [InlineData("\"quoted\"")]
+    [InlineData("cl\tshowfps")]
+    [InlineData("bind\tw")]
     public void Cfg_keys_that_would_read_differently_are_refused(string key)
     {
         var document = Load("source-config.cfg", ConfigFormat.Cfg);
@@ -255,12 +257,28 @@ public sealed class KeyValueFormatTests
     }
 
     [Fact]
-    public void A_continuation_backslash_followed_by_spaces_is_still_reported()
+    public void An_escaped_trailing_space_keeps_a_properties_file_view_only()
     {
+        // Not a continuation ("\\ " escapes a space), but the significant trailing blanks cannot survive a trimmed value.
         var document = LoadText("key=value\\   \nnext=1\n", ConfigFormat.Properties);
 
-        Assert.Contains(document.Diagnostics, d => d.IsCritical && d.Line == 1);
+        var diagnostic = Assert.Single(document.Diagnostics);
+        Assert.True(diagnostic.IsCritical);
+        Assert.Equal(1, diagnostic.Line);
+        Assert.Contains("экранированным пробелом", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Equal("1", document.Find("", "next")!.Value);
         Assert.False(Engine.Save(document).CanWrite);
+    }
+
+    [Fact]
+    public void Changing_an_empty_last_value_without_a_final_newline_and_adding_a_key_keeps_both_lines()
+    {
+        var document = LoadText("a=1\nlast=", ConfigFormat.KeyValueText);
+
+        document.SetValue("", "last", "2");
+        document.SetValue("", "added", "3");
+
+        Assert.Equal("a=1\nlast=2\nadded=3", SaveText(document));
     }
 
     [Fact]

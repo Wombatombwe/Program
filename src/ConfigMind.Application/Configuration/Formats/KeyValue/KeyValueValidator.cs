@@ -90,11 +90,16 @@ public sealed class KeyValueValidator(KeyValueSyntax syntax) : IConfigurationVal
             return true;
         }
 
-        // "cl_showfps", or a compound key such as "bind w" / "bind \"w\"".
+        // "cl_showfps", or a compound key such as "bind w" / "bind \"w\"". Only a plain space may join
+        // the two words: a tab or any other blank would split the key differently on read-back.
+        if (key.Any(c => c != ' ' && char.IsWhiteSpace(c)))
+        {
+            return false;
+        }
+
         var words = key.Split(' ');
         return words.Length == 1
             ? !key.Contains('"', StringComparison.Ordinal)
-            : words.Length == 2 && syntax.CompoundCommands.Contains(words[0]) && words[1].Length > 0
-              && !key.Contains('\t', StringComparison.Ordinal);
+            : words.Length == 2 && syntax.CompoundCommands.Contains(words[0]) && words[1].Length > 0;
     }
 }
