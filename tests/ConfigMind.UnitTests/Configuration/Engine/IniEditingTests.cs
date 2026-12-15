@@ -375,4 +375,16 @@ public sealed class IniEditingTests
         Assert.Equal("1920", entry.OriginalValue);
         Assert.True(document.IsModified);
     }
+
+    [Fact]
+    public void Changing_an_empty_last_value_without_a_final_newline_and_adding_a_key_keeps_both_lines()
+    {
+        var document = LoadText("[Video]\nWidth=1920\nHeight=");
+
+        document.SetValue("Video", "Height", "1080");
+        document.SetValue("Video", "VSync", "1");
+        document.SetValue("Audio", "Volume", "5");
+
+        Assert.Equal("[Video]\nWidth=1920\nHeight=1080\nVSync=1\n\n[Audio]\nVolume=5", SaveText(document));
+    }
 }

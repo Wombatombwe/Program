@@ -1,0 +1,5 @@
+version:3465
+autoJump:false
+fov:0.0
+lastServer:mc.example.com:25565
+key_key.forward:key.keyboard.w

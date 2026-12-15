@@ -87,6 +87,17 @@ public sealed class ConfigurationEngineTests
         Assert.Equal([new TextLine(1, 0, 1, 2), new TextLine(2, 3, 2, 1), new TextLine(3, 6, 2, 1), new TextLine(4, 9, 1, 0)], lines);
     }
 
+    [Fact]
+    public void Text_edits_at_one_position_insert_before_replacing_whatever_their_order()
+    {
+        var replaceFirst = TextEdits.Apply("abc", [new TextEdit(1, 1, "X", 0), new TextEdit(1, 0, "+", 1)]);
+        var insertFirst = TextEdits.Apply("abc", [new TextEdit(1, 0, "+", 0), new TextEdit(1, 1, "X", 1)]);
+
+        Assert.Equal("a+Xc", replaceFirst);
+        Assert.Equal("a+Xc", insertFirst);
+        Assert.Throws<InvalidOperationException>(() => TextEdits.Apply("abc", [new TextEdit(0, 2, "", 0), new TextEdit(1, 1, "", 1)]));
+    }
+
     private sealed class IgnoringWriter : IConfigurationWriter
     {
         public string Write(ConfigurationDocument document, ICollection<string> notes) => document.OriginalText;
