@@ -1,0 +1,23 @@
+{
+  "version": 3,
+  "player": "Hero \"One\"",
+  "graphics": {
+    "resolution": "1920x1080",
+    "fullscreen": true,
+    "fov": 90.5,
+    "shadows": {
+      "quality": "high",
+      "distance": 120
+    },
+    "presets": [1, 2, 3]
+  },
+  "audio": {
+    "master": 0.8,
+    "device": null
+  },
+  "keybinds": [
+    { "action": "jump", "key": "Space" },
+    { "action": "crouch", "key": "LeftCtrl" }
+  ],
+  "path": "C:\\Games\\Save\u00e9"
+}

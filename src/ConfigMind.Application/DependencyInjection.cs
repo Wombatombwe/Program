@@ -1,6 +1,7 @@
 using ConfigMind.Application.Configuration;
 using ConfigMind.Application.Configuration.Engine;
 using ConfigMind.Application.Configuration.Formats.Ini;
+using ConfigMind.Application.Configuration.Formats.Json;
 using ConfigMind.Application.Configuration.Formats.KeyValue;
 using ConfigMind.Application.Diagnostics;
 using ConfigMind.Application.Games;
@@ -25,6 +26,7 @@ public static class DependencyInjection
         services.AddSingleton(KeyValueFormats.Cfg());
         services.AddSingleton(KeyValueFormats.Text());
         services.AddSingleton(KeyValueFormats.Properties());
+        services.AddSingleton(JsonFormat.Create());
         services.AddSingleton<IConfigurationFormatRegistry, ConfigurationFormatRegistry>();
         services.AddSingleton<IConfigurationEngine, ConfigurationEngine>();
 

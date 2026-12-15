@@ -31,6 +31,7 @@ public sealed class DependencyInjectionTests
         Assert.NotNull(provider.GetRequiredService<IConfigurationDiscoveryService>());
         Assert.True(provider.GetRequiredService<ConfigMind.Application.Configuration.Engine.IConfigurationEngine>().Supports(ConfigMind.Domain.Configuration.ConfigFormat.Ini));
         Assert.True(provider.GetRequiredService<ConfigMind.Application.Configuration.Engine.IConfigurationEngine>().Supports(ConfigMind.Domain.Configuration.ConfigFormat.Properties));
+        Assert.True(provider.GetRequiredService<ConfigMind.Application.Configuration.Engine.IConfigurationEngine>().Supports(ConfigMind.Domain.Configuration.ConfigFormat.Json));
         Assert.Contains(provider.GetServices<IGameDiscoveryProvider>(), p => p.Name == "Steam");
         Assert.Same(provider.GetRequiredService<IErrorJournal>(), provider.GetRequiredService<IErrorJournal>());
     }
