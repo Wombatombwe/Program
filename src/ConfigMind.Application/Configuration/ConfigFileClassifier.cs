@@ -19,6 +19,7 @@ public static class ConfigFileClassifier
         [".cfg"] = ConfigFormat.Cfg,
         [".conf"] = ConfigFormat.Cfg,
         [".json"] = ConfigFormat.Json,
+        [".jsonc"] = ConfigFormat.Json,
         [".xml"] = ConfigFormat.Xml,
         [".config"] = ConfigFormat.Xml,
         [".toml"] = ConfigFormat.Toml,

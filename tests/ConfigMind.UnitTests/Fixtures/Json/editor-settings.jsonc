@@ -1,0 +1,14 @@
+// Settings with comments and trailing commas
+{
+	"window.zoomLevel": 1, // bigger UI
+	/* block
+	   comment */
+	"render": {
+		"vsync": false,
+		"maxFps": 144,
+	},
+	"recent": [
+		"a",
+		"b",
+	],
+}
