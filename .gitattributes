@@ -2,3 +2,4 @@
 tests/ConfigMind.UnitTests/Fixtures/Ini/** binary
 tests/ConfigMind.UnitTests/Fixtures/KeyValue/** binary
 tests/ConfigMind.UnitTests/Fixtures/Json/** binary
+tests/ConfigMind.UnitTests/Fixtures/Xml/** binary

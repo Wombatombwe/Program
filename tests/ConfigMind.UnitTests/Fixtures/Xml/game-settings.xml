@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Game settings -->
+<Settings version="3">
+  <Graphics quality="High" vsync="true">
+    <Resolution>1920x1080</Resolution>
+    <Fov>90</Fov>
+    <Shadows enabled="false" />
+    <Empty></Empty>
+    <SelfClosing/>
+  </Graphics>
+  <Audio>
+    <Master>0.8</Master>
+    <Device>Speakers &amp; Headphones</Device>
+  </Audio>
+  <Bindings>
+    <Bind action="jump" key="Space" />
+    <Bind action="crouch" key="LeftCtrl" />
+  </Bindings>
+  <Script><![CDATA[if (a < b) run();]]></Script>
+  <Player name='Hero "One"'>Main &lt;player&gt;</Player>
+</Settings>
